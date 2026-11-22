@@ -1,0 +1,10 @@
+{
+  "id": "landscape",
+  "label": "조경수 유지관리",
+  "entry": "/modules/landscape/",
+  "contractVersion": 1,
+  "permissions": [
+    "landscape.read",
+    "landscape.write"
+  ]
+}
