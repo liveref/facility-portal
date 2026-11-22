@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GreenCare · 직원용</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4ed;color:#1e3328;font:16px/1.55 'Malgun Gothic',sans-serif}header{background:#193e30;color:white;padding:18px max(5vw,18px);font-weight:700}header span{font-weight:400;color:#d2e6d6;margin-left:12px}main{max-width:780px;margin:20px auto;padding:0 14px 35px}section,details{background:#fff;border:1px solid #d3ddd4;border-radius:12px;margin-bottom:12px;padding:16px 20px}select,input,button{font:inherit;border:1px solid #9caf9f;border-radius:7px;padding:10px;max-width:100%;background:white;color:inherit}select,input{width:100%}label{display:block;font-weight:650}summary,button{cursor:pointer;font-weight:700}h1{font-size:26px;margin:14px 0 8px}h2{font-size:18px;margin:0 0 9px}p{margin:5px 0}ul{padding-left:19px;margin:6px 0}li{padding:3px 0}fieldset{border:0;margin:0;padding:0}nav{display:flex;gap:6px;margin:9px 0 14px}nav button{flex:1}button[aria-pressed=true],button[type=submit]{background:#24543f;color:white}small{color:#506257}.viewport{overflow:auto;max-height:65vh;background:#eef1e9}.canvas{position:relative;width:100%}.canvas img{display:block;width:100%}.canvas svg{position:absolute;inset:0;width:100%;height:100%}.tools{display:flex;align-items:center;gap:8px;margin:10px 0}.fields{display:grid;gap:10px;margin:12px 0}#history p{padding:8px 0;border-bottom:1px solid #ddd;overflow-wrap:anywhere}summary{padding:3px}output{display:block;color:#285a40}
+#marks .symbol{cursor:pointer;fill:#28594319;stroke:#28594366;stroke-width:1}
+#marks .related{fill:#803d32;stroke:#612c24;stroke-width:2;animation:map-pulse 1.8s ease-in-out infinite}
+#marks polygon.related{fill:#803d3244}
+#marks .chosen{fill:#ffdc32;stroke:#522219;stroke-width:3;animation:map-yellow 1.8s ease-in-out infinite}
+@keyframes map-yellow{0%,100%{fill:#ffdc32}50%{fill:#803d32}}
+@keyframes map-pulse{0%,100%{opacity:1}50%{opacity:.28}}
+@media(prefers-reduced-motion:reduce){#marks .chosen,#marks .related{animation:none}#marks .chosen{stroke-width:5}}
+#bedChoices{display:flex;flex-wrap:wrap;gap:6px;margin:5px 0}
+#monthly{border-top:4px solid #24543f}#monthlyList{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#monthlyList button{background:#eff6ef;color:#214b36}
+
+#marks .symbol.target{fill:#ffdf39;stroke:#642a17;stroke-width:3}
+#marks .symbol.recorded{fill:#b5ff00;stroke:#243700;stroke-width:3;animation:recordGlow 1.5s ease-in-out infinite}
+@keyframes recordGlow{50%{fill:#ffff38;stroke:#648000;stroke-width:6}}
+@media(prefers-reduced-motion:reduce){#marks .symbol.recorded{animation:none}}
+#drawingPanel.review .viewport{max-height:none}#drawingPanel.review .canvas:not(.zoomed){max-width:min(100%,55vh);margin:auto}
+#photosView img{width:min(100%,360px);height:auto;display:block;margin:8px 0}
+#reviewBox{padding:12px;background:#f2f7de;border-radius:8px;margin:8px 0}#history button{display:block;width:100%;text-align:left;margin:6px 0}
+
+.photoGrid{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.photoTile{display:grid;gap:4px;width:112px;padding:5px;font-size:12px;overflow-wrap:anywhere}
+.photoTile img,#photosView .photoTile img{width:100%;height:76px;object-fit:cover;margin:0}
+#photoDialog{width:min(95vw,960px);max-height:94vh;border:0;border-radius:12px}
+#largePhoto{display:block;max-width:100%;max-height:70vh;object-fit:contain;margin:auto}
+#photoDialog::backdrop{background:#18251fd9}
+#sourceTextLayer{pointer-events:none}
+#sourceTextLayer rect{fill:#ffdc5c55;stroke:#803d32;stroke-width:2.3;vector-effect:non-scaling-stroke;animation:map-pulse 1.8s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){#sourceTextLayer rect{animation:none}}
+#groupChoices details{padding:6px 0}#groupChoices .choices{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}#groupChoices button{padding:8px}#marks path.symbol{stroke:none}#marks path.related{fill:#803d3280}#marks path.recorded{fill:#b5ff00}#marks .symbol.ref{stroke-dasharray:2 1}#marks .symbol[hidden]{display:none}#marks polygon.symbol{stroke-linejoin:round;pointer-events:visiblePainted}#marks polygon.related{fill:#a7442266;stroke:#943b23}#marks polygon.chosen,#marks polygon.target{fill:#ffd42999;stroke:#6c4211;animation:none}#marks polygon.recorded{fill:#b5ff0077;stroke:#365100}</style><header>GreenCare <span>조경 현장 작업</span></header><main>
+<section id="monthly" aria-labelledby="monthlyTitle"><h2 id="monthlyTitle">이번 달 우선 점검</h2><p id="monthlyNote"></p><div id="monthlyList"></div></section>
+<section><label for="species">수종 선택</label><select id="species"></select><h1 id="name"></h1><nav aria-label="작업 종류"><button>전정</button><button>관수</button><button>시비</button></nav><ul><li><strong id="whenLabel"></strong> : <span id="when"></span></li><li><strong id="howLabel"></strong> : <span id="how"></span></li></ul></section>
+<details id="drawingPanel"><summary>도면에서 위치 보기</summary><div id="reviewBox" hidden><strong id="reviewTitle"></strong><p id="reviewBody"></p><div class="photoGrid" id="photosView"></div><button type="button" id="closeReview">기록 보기 닫기</button></div><button type="button" id="toggleTargets">작업 수목 복수 선택</button><p id="mapText" aria-live="polite"></p><div id="groupChoices"></div><div id="bedChoices"></div><div class="tools"><button id="minus" aria-label="도면 축소">−</button><button id="plus" aria-label="도면 확대">＋</button><small id="zoom"></small></div><div class="viewport"><div class="canvas"><img alt="단지 식재계획도" src="{{PRIVATE_plan}}"><svg viewBox="0 0 1450 1713" aria-label="식재 위치 선택" role="group" id="marks"><g id="historicAreas" aria-hidden="true" pointer-events="none"></g></svg></div></div></details>
+<section><h2>작업 기록</h2><form id="form"><button type="button" id="pickTargets">도면에서 작업 수목 선택</button><p id="targetSummary" aria-live="polite"></p><div class="fields"><label>작업 위치 설명 (선택)<input id="place" maxlength="100" placeholder="예) 101동 앞 화단"></label><label>점검·작업 내용<input id="memo" maxlength="300" placeholder="예) 보행로 쪽 가지 3개 정리"></label><label>현장 사진 (여러 장 선택 가능)<input type="file" id="attachments" multiple accept="image/*"></label><div class="photoGrid" id="draftPhotos"></div></div><button type="submit" id="save">작업 완료 기록</button><output id="status" aria-live="polite"></output></form></section>
+<details id="log"><summary>이 기기의 작업 기록</summary><div id="history"></div></details><details><summary>월별 보고서 · 엑셀</summary><div class="fields"><label>보고 월<input type="month" id="reportMonth"></label></div><div class="tools"><button id="pdfExport">월별 보고서 PDF</button><button id="excelExport">작업 결과 엑셀</button></div><output id="exportStatus" aria-live="polite"></output></details></main>
+<dialog id="photoDialog" aria-labelledby="photoCaption"><h2 id="photoCaption"></h2><img id="largePhoto" alt=""><div class="tools"><a id="photoLink">원본 파일 저장</a><button type="button" id="closePhoto">닫기</button></div></dialog><script>
+const plants=[{"name":"소나무","months":[5,6],"method":"바늘잎이 펴지기 전, 모양을 다듬을 나무의 긴 새순만 손으로 조금 줄입니다. 짧은 순은 남깁니다.","water":"dry"},{"name":"블루엔젤","months":[4,5],"method":"통행을 막는 가지 끝만 짧게 다듬습니다. 자른 자리에 녹색 잎을 남기고 꼭대기 줄기는 그대로 둡니다.","water":"dry"},{"name":"서양측백","months":[5,6],"method":"울타리 밖으로 나온 새가지 끝만 자릅니다. 녹색 잎을 남기고 울타리 아래쪽을 위쪽보다 넓게 다듬습니다.","water":"normal"},{"name":"전나무","months":[3,4],"method":"죽거나 부러진 옆가지만 자릅니다. 가지 밑의 볼록한 부분과 꼭대기 줄기는 남깁니다.","water":"moist"},{"name":"에메랄드그린","months":[5,6],"method":"옆으로 튀어나온 새순만 잎을 남겨 짧게 자릅니다. 꼭대기 순은 남깁니다.","water":"normal"},{"name":"감나무","months":[2,3],"method":"싹이 트기 전 마른 날, 안쪽으로 뻗거나 겹친 가지를 솎습니다. 지난해 튼튼하게 자란 가지는 남깁니다.","water":"normal"},{"name":"꽃사과","months":[2,3],"method":"싹이 트기 전, 서로 비비는 가지와 뿌리에서 올라온 싹을 잘라냅니다. 꽃과 열매가 달릴 짧은 가지는 남깁니다.","water":"normal"},{"name":"대왕참나무","months":[1,2],"method":"잎이 없는 시기에 겹치는 가지 중 작은 쪽을 자릅니다. 가지 밑의 볼록한 부분과 중심 줄기를 남깁니다.","water":"normal"},{"name":"배롱나무","months":[3],"method":"큰추위가 지나고 싹이 트기 전, 밑동의 새싹과 겹치거나 죽은 가지를 잘라냅니다.","water":"normal"},{"name":"산수유","months":[4],"method":"꽃이 진 뒤 빽빽하게 겹친 가지와 밑동의 새싹을 솎습니다. 꽃이 달렸던 짧은 가지는 남깁니다.","water":"normal"},{"name":"왕벚나무","months":[5,6],"method":"꽃이 진 뒤 비가 오지 않는 날, 부러지거나 서로 비비는 작은 가지만 자릅니다.","water":"normal"},{"name":"청단풍","months":[11,12],"method":"잎이 진 뒤 큰추위가 오기 전, 서로 비비거나 말라 죽은 작은 가지만 잘라냅니다.","water":"moist"},{"name":"팽나무","months":[2],"method":"싹이 트기 전 서로 겹치거나 꼭대기 줄기와 나란히 뻗은 작은 가지를 솎습니다. 중심 줄기는 남깁니다.","water":"normal"},{"name":"백목련","months":[4,5],"method":"꽃이 진 뒤 부러지거나 서로 비비는 작은 가지만 자릅니다. 꽃눈이 달린 가지 끝은 남깁니다.","water":"moist"},{"name":"산딸나무","months":[6],"method":"꽃이 진 뒤 죽거나 서로 비비는 작은 가지만 솎습니다. 그런 가지가 없으면 건너뜁니다.","water":"moist"},{"name":"노각나무","months":[3],"method":"싹이 트기 전 죽거나 부러진 작은 가지만 잘라냅니다. 줄기 껍질에 상처가 나지 않게 합니다.","water":"moist"},{"name":"산사나무","months":[2,3],"method":"싹이 트기 전 장갑을 끼고 서로 비비는 가지와 밑동의 새싹을 자릅니다. 꽃이 달릴 짧은 가지는 남깁니다.","water":"normal"},{"name":"이팝나무","months":[6],"method":"꽃이 진 뒤 겹치거나 죽은 작은 가지만 자릅니다. 꽃 피는 가지 끝은 남깁니다.","water":"moist"},{"name":"공작단풍","months":[11,12],"method":"잎이 진 뒤 큰추위가 오기 전, 나무 안쪽에서 서로 비비거나 죽은 작은 가지만 솎습니다.","water":"moist"},{"name":"수국","months":[7],"method":"품종을 모르면 죽은 가지만 밑에서 자릅니다. 지난해 가지에 꽃이 피는 품종은 꽃이 진 직후 꽃대 아래 첫 건강한 잎 한 쌍 위를 자릅니다.","water":"moist"},{"name":"느릅나무","months":[2],"method":"싹이 트기 전 서로 비비거나 죽은 작은 가지만 솎습니다. 가지 밑의 볼록한 부분은 남깁니다.","water":"normal"},{"name":"남천","months":[3],"method":"싹이 트기 전 줄기가 빽빽한 곳에서 오래된 줄기 몇 개만 밑동에서 잘라냅니다. 어린 줄기는 남깁니다.","water":"normal"},{"name":"사철나무","months":[5,6],"method":"울타리 밖으로 나온 새순만 가볍게 자릅니다. 아래쪽을 위쪽보다 넓게 남기고 폭염이나 가뭄에는 미룹니다.","water":"normal"},{"name":"회양목","months":[4,5],"method":"잎이 마른 날 튀어나온 새순만 잎을 남겨 다듬습니다. 겨울에 얼었던 가지는 새순이 나온 뒤 죽은 부분만 자릅니다.","water":"normal"},{"name":"낙상홍","months":[2,3],"method":"싹이 트기 전 오래된 줄기가 빽빽하거나 서로 비비는 곳만 솎습니다. 열매가 달릴 가지는 남깁니다.","water":"moist"},{"name":"노랑말채","months":[3],"method":"싹이 트기 전, 가지 색이 흐려지고 줄기가 빽빽한 포기에서 오래된 굵은 줄기 약 3분의 1을 밑에서 자릅니다. 약한 포기는 건너뜁니다.","water":"moist"},{"name":"백철쭉","months":[5,6],"method":"꽃이 진 직후 화단 밖으로 나온 새가지만 잎을 남겨 줄이고 마른 가지를 솎습니다.","water":"acid"},{"name":"산수국","months":[7,8],"method":"꽃이 진 직후 꽃대 아래 첫 건강한 잎 한 쌍 위를 자릅니다. 줄기가 빽빽한 곳만 오래된 줄기를 솎습니다.","water":"moist"},{"name":"산철쭉","months":[5,6],"method":"꽃이 진 직후 긴 가지 끝을 잎이 남도록 줄이고 안쪽의 죽은 가지를 자릅니다. 약한 나무는 모양 다듬기를 건너뜁니다.","water":"acid"},{"name":"수국(블루)","months":[7],"method":"꽃색으로 품종을 판단하지 마세요. 지난해 가지에 꽃이 피는 품종으로 확인된 경우에만 꽃이 진 직후 첫 잎 한 쌍 위에서 꽃대를 자릅니다.","water":"moist"},{"name":"수수꽃다리","months":[5],"method":"꽃이 진 직후 시든 꽃송이를 첫 잎 한 쌍 위에서 자릅니다. 줄기가 빽빽하면 오래된 줄기 몇 개만 밑에서 자릅니다.","water":"normal"},{"name":"영산홍","months":[5,6],"method":"꽃이 진 뒤 튀어나온 새순만 잎을 남겨 다듬고 마른 가지를 자릅니다.","water":"acid"},{"name":"자산홍","months":[5,6],"method":"꽃이 진 뒤 화단 밖으로 나온 가지 끝을 조금 줄이고 안쪽의 죽은 가지를 잘라냅니다.","water":"acid"},{"name":"화살나무","months":[2,3],"method":"싹이 트기 전 서로 비비거나 나무 안쪽으로 뻗은 가지만 솎습니다. 열매가 달릴 가지는 남깁니다.","water":"normal"},{"name":"황매화","months":[5,6],"method":"꽃이 진 뒤 오래된 줄기 몇 개만 땅 가까이에서 자릅니다. 올해 올라온 새줄기는 남깁니다.","water":"normal"},{"name":"흰말채나무","months":[3],"method":"싹이 트기 전, 가지 색이 흐려지고 줄기가 빽빽한 포기에서 오래된 굵은 줄기 약 3분의 1을 밑에서 자릅니다. 어린 포기와 약한 포기는 건너뜁니다.","water":"moist"},{"name":"맥문동","months":[3],"method":"새잎이 나오기 전 갈색으로 마른 묵은 잎만 가위로 자릅니다. 새잎은 남깁니다.","water":"ground"},{"name":"억새","months":[2,3],"method":"장갑과 보안경을 착용합니다. 새순이 나오기 전 마른 줄기를 묶어 땅에서 10~20cm 위를 자르고 치웁니다. 새순이 보이면 그 위에서 자릅니다.","water":"dry"}];
+const features={{PRIVATE_features}};
+const historicAreas={{PRIVATE_historicAreas}};
+const waterWhen={dry:'비가 부족하고 뿌리 주변 흙이 말랐을 때 아침에. 자리 잡은 나무는 가뭄 때만 줍니다.',normal:'새로 심은 나무부터 확인합니다. 뿌리 주변 10~15cm 깊이의 흙이 말랐을 때 아침에 줍니다.',moist:'덥고 비가 적은 날, 뿌리 주변 10~15cm 깊이의 흙을 만져 말랐으면 아침에 줍니다.',acid:'비가 부족하고 얕은 뿌리 주변 흙이 말랐을 때 아침에 줍니다.',ground:'포기 사이의 흙이 말랐을 때 아침에 줍니다.'};
+const $=id=>document.getElementById(id);
+const buttons=[...document.querySelectorAll('nav button')];
+const winterCare={
+ '배롱나무':['줄기 보온 확인','최근 심었거나 지난겨울 줄기가 갈라진 나무부터 확인합니다. 보온이 필요한 줄기는 땅에서 약 1.5m 높이까지 볏짚으로 감싸고 설치 위치를 메모합니다.'],
+ '남천':['바람막이 확인','찬바람을 받거나 제설제가 튀는 화단을 확인합니다. 필요한 곳은 바람이나 제설제가 들어오는 쪽에 볏짚 거적을 세우고 설치 위치를 메모합니다.']
+};
+const pestTask='병해충 확인';
+const removalTask='월동 자재 철거 확인';
+const seasonalTasks=Object.values(winterCare).map(entry=>entry[0]);
+let task='전정',scale=1;
+for(const p of plants)$('species').add(new Option(p.name,p.name));
+function render(){
+ const p=plants.find(item=>item.name===$('species').value);
+ const winter=winterCare[p.name];
+ if((seasonalTasks.includes(task)&&task!==winter?.[0])||(task===removalTask&&!winter))task='전정';
+ $('name').textContent=p.name;
+ for(const b of buttons)b.setAttribute('aria-pressed',String(b.textContent===task));
+ $('whenLabel').textContent=task+' 시기';$('howLabel').textContent=task+' 방법';
+ const months=p.months.map(m=>m+'월').join('~');
+ const timing=(p.name==='수국'||p.name==='수국(블루)')?'지난해 가지에 꽃이 피는 품종은 '+months+' 무렵, 꽃이 진 직후':months;
+ $('when').textContent=task==='전정'?timing:task==='관수'?waterWhen[p.water]:'봄에 흙 검사로 양분 부족을 확인했을 때. 가뭄·침수·뿌리병이 있으면 미룹니다.';
+ $('how').textContent=task==='전정'?p.method:task==='관수'?'호스로 뿌리 주변 흙에 천천히 나눠 줍니다. 물이 고이면 멈추고, 다음 날 흙 속까지 젖었는지 확인합니다.':'지시받은 양을 가지 아래쪽 흙에 나눠 뿌립니다. 줄기와 잎에 닿지 않게 하고 흙이 마르면 물을 줍니다.';
+ if(task===winter?.[0]){
+  $('when').textContent='11월, 본격적인 추위가 오기 전';
+  $('how').textContent=winter[1];
+ }else if(task===removalTask){
+  $('when').textContent='해빙기 · 3월에 현장 상태 확인';
+  $('how').textContent='설치 기록과 현장을 대조합니다. 땅이 녹고 추위가 풀리면 '+(p.name==='남천'?'화단 바람막이':'줄기의 볏짚')+'와 고정끈을 거두고 위치를 기록합니다.';
+ }else if(task===pestTask){
+  $('when').textContent='3월~10월 · 매달 한 번';
+  $('how').textContent='잎 앞뒤와 새순을 살펴 벌레, 갉아 먹힌 잎, 새로 번진 반점이나 마른 가지가 있는지 봅니다. 메모에 ‘이상 없음’ 또는 발견한 흔적을 적습니다.';
+ }
+ $('save').textContent=task+' 기록 저장';$('status').textContent='';
+ updateMarks(p.name);
+}
+let chosen=null;
+const mapMarks=[];
+const targets=new Set();
+const selectedSpecies=new Map();
+const featureById=new Map(features.map(f=>[f.id,f]));
+function kind(f){return f.at?'개별 수목':'군집'}
+function caption(f,name){
+ const peers=features.filter(v=>v.names.includes(name)&&kind(v)===kind(f));
+ return name+' '+kind(f)+' '+(peers.indexOf(f)+1);
+}
+function targetText(job){return job.targetLabels?.join(', ')||job.targetIds?.join(', ')||''}
+function chooseMany(f,name,on){
+ if(on){targets.add(f.id);selectedSpecies.set(f.id,name)}
+ else{targets.delete(f.id);selectedSpecies.delete(f.id)}
+}
+let expandedGroups=new Set();
+function showGroups(name){
+ const root=$('groupChoices');root.replaceChildren();
+ if(review)return;
+ for(const type of ['군집','개별 수목']){
+  const items=features.filter(f=>f.names.includes(name)&&kind(f)===type);
+  if(!items.length)continue;
+  const key=name+' '+type;
+  const details=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('div');
+  details.open=expandedGroups.has(key);
+  summary.textContent=name+' · '+type+' '+items.length+'곳';
+  details.ontoggle=()=>{if(details.isConnected){if(details.open)expandedGroups.add(key);else expandedGroups.delete(key)}};
+  list.className='choices';
+  const apply=(set,on)=>{if(chosen!==null)chooseMany(features[chosen],$('species').value,true);picking=true;chosen=null;expandedGroups.add(key);for(const f of set)chooseMany(f,name,on);updateMarks(name)};
+  const all=document.createElement('button');all.type='button';
+  const active=f=>targets.has(f.id)&&selectedSpecies.get(f.id)===name;
+  const complete=items.every(active);
+  all.textContent=complete?'전체 해제':'전체 선택';all.onclick=()=>apply(items,!complete);
+  list.append(all);
+  items.forEach((f,i)=>{const button=document.createElement('button');button.type='button';button.textContent=type+' '+(i+1);button.setAttribute('aria-pressed',String(active(f)||features[chosen]===f));button.onclick=()=>apply([f],!(active(f)||features[chosen]===f));list.append(button)});
+  details.append(summary,list);root.append(details);
+ }
+}
+let picking=false,review=null;
+let photoUrls=[];
+function closeReview(){
+ review=null;
+ $('reviewBox').hidden=true;
+ $('drawingPanel').classList.remove('review');
+ $('photosView').replaceChildren();
+ for(const url of photoUrls)URL.revokeObjectURL(url);
+ photoUrls=[];
+}
+function markSelection(){
+ const ids=targets.size||picking||review||chosen===null?[...targets]:[features[chosen].id];
+ $('targetSummary').textContent=ids.length?'선택한 대상 '+ids.length+'곳 · '+ids.map(id=>caption(featureById.get(id),selectedSpecies.get(id)||$('species').value)).join(', '):'기록할 수목이나 화단을 도면에서 선택하세요.';
+ $('toggleTargets').textContent=picking?'선택 완료 · 작업 기록으로':'작업 수목 복수 선택';
+ $('toggleTargets').setAttribute('aria-pressed',String(picking));
+}
+function startPicking(){
+ closeReview();picking=true;
+ if(!targets.size&&chosen!==null)chooseMany(features[chosen],$('species').value,true);
+ chosen=null;
+ $('drawingPanel').open=true;
+ updateMarks($('species').value);
+ $('toggleTargets').focus();
+}
+$('pickTargets').onclick=startPicking;
+$('toggleTargets').onclick=()=>{
+ if(!picking){startPicking();return}
+ picking=false;updateMarks($('species').value);$('memo').focus();
+};
+$('closeReview').onclick=()=>{closeReview();updateMarks($('species').value)};
+
+function chooseFeature(index,name){
+ targets.clear();selectedSpecies.clear();chosen=index;
+ $('species').value=name;
+ render();
+}
+function buildMarks(){
+ const layer=$('marks');
+ for(const [index,f] of features.entries()){
+  const mark=document.createElementNS('http://www.w3.org/2000/svg',f.at?'circle':'polygon');
+  const attrs=f.at?{cx:f.at[0],cy:f.at[1],r:f.radius}:{points:f.outline.map(v=>v.join(',')).join(' ')};
+  for(const [key,value] of Object.entries(attrs))mark.setAttribute(key,value);
+  mark.setAttribute('role','button');
+  mark.setAttribute('tabindex','0');
+  mark.setAttribute('aria-label',f.names.join(' · '));
+  const activate=()=>{
+   if(review)closeReview();
+   if(picking){
+    const current=$('species').value;chooseMany(f,f.names.includes(current)?current:f.names[0],!targets.has(f.id));
+    updateMarks($('species').value);return;
+   }
+   chooseFeature(index,f.names.includes($('species').value)?$('species').value:f.names[0]);
+  };
+  mark.onclick=activate;
+  mark.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();activate()}};
+  mapMarks.push(mark);
+  layer.append(mark);
+ }
+}
+function updateMarks(name){
+ const historicLayer=$('historicAreas');
+ historicLayer.replaceChildren();
+ if(review){
+  for(const area of historicAreas.filter(area=>review.has(area.id))){
+   const shape=document.createElementNS('http://www.w3.org/2000/svg','path');
+   shape.setAttribute('d',area.d);shape.setAttribute('class','symbol recorded');historicLayer.append(shape);
+  }
+ }
+ markSelection();showGroups(name);
+ let count=0;
+ for(const [i,mark] of mapMarks.entries()){
+  const related=features[i].names.includes(name);
+  if(related)count++;
+  const id=features[i].id;
+  let mode=related?'related':'';
+  if(review)mode=review.has(id)?'recorded':'';
+  else if(targets.has(id))mode='target';
+  else if(!picking&&i===chosen)mode='chosen';
+  mark.setAttribute('class',('symbol '+mode).trim());
+  mark.setAttribute('aria-pressed',String(['target','chosen','recorded'].includes(mode)));
+ }
+ const choices=$('bedChoices');
+ choices.replaceChildren();
+ if(picking||review){
+  $('mapText').textContent=picking?'수목이나 화단을 눌러 추가하고, 다시 누르면 뺍니다. 선택 '+targets.size+'곳':review.size?([...review].some(id=>!featureById.has(id)&&!historicAreas.some(area=>area.id===id))?'일부 이전 기록은 수종명 위치만 저장되어 경계를 표시할 수 없습니다.':'형광색으로 표시된 곳이 이 기록의 작업 대상입니다.'):'이전 기록에는 도면 위치가 저장되어 있지 않습니다.';
+  return;
+ }
+ if(chosen===null){
+  $('mapText').textContent=name+(count?' · 작업 대상 기호 '+count+'곳':' · 개별 수목·화단 경계 미확인');
+  return;
+ }
+ const feature=features[chosen];
+ $('mapText').textContent=name+' · '+caption(feature,name);
+ if(feature.names.length>1){
+  for(const candidate of feature.names){
+   const button=document.createElement('button');
+   button.textContent=candidate;
+   button.setAttribute('aria-pressed',String(candidate===name));
+   button.onclick=()=>chooseFeature(chosen,candidate);
+   choices.append(button);
+  }
+ }
+}
+for(const b of buttons)b.onclick=()=>{task=b.textContent;render()};
+$('species').onchange=()=>{chosen=null;render()};
+function zoom(delta){scale=Math.max(1,Math.min(4,scale+delta));document.querySelector('.canvas').classList.toggle('zoomed',scale>1);document.querySelector('.canvas').style.width=(scale*100)+'%';$('zoom').textContent=(scale*100)+'%';$('minus').disabled=scale===1;$('plus').disabled=scale===4}
+$('minus').onclick=()=>zoom(-.5);$('plus').onclick=()=>zoom(.5);
+function openLog(){return new Promise((resolve,reject)=>{const req=indexedDB.open('GreenCareStaff',1);req.onupgradeneeded=()=>req.result.createObjectStore('jobs',{autoIncrement:true});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+function readJob(db,key){return new Promise((resolve,reject)=>{const req=db.transaction('jobs').objectStore('jobs').get(key);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+async function viewJob(key){
+ try{
+  const db=await openLog();let job;
+  try{job=await readJob(db,key)}finally{db.close()}
+  if(!job)return;
+  closeReview();picking=false;review=new Set(job.targetIds||[]);
+  $('reviewBox').hidden=false;
+  $('reviewTitle').textContent=[job.name,job.task].join(' · ');
+  $('reviewBody').textContent=[new Date(job.time).toLocaleString('ko-KR'),job.place,targetText(job),job.memo].filter(Boolean).join(' · ');
+  for(const file of job.photos||[]){
+   const url=URL.createObjectURL(file);
+   photoUrls.push(url);$('photosView').append(photoTile(file,url));
+  }
+  $('drawingPanel').open=true;$('drawingPanel').classList.add('review');zoom(1-scale);
+  updateMarks($('species').value);
+  $('drawingPanel').scrollIntoView({block:'start'});
+ }catch{$('history').textContent='기록을 열 수 없습니다.'}
+}
+async function showHistory(){
+ try{
+  const db=await openLog();
+  const request=db.transaction('jobs').objectStore('jobs').openCursor(null,'prev');
+  const rows=document.createDocumentFragment();
+  request.onsuccess=()=>{
+   const cursor=request.result;
+   if(!cursor){db.close();$('history').replaceChildren(rows);if(!$('history').childElementCount)$('history').textContent='저장한 작업이 없습니다.';return}
+   const job=cursor.value,key=cursor.primaryKey;
+   const button=document.createElement('button');button.type='button';
+   button.textContent=[new Date(job.time).toLocaleString('ko-KR'),job.name,job.task,job.place,job.targetIds?.length?job.targetIds.length+'곳':'',job.photos?.length?'사진 '+job.photos.length+'장':''].filter(Boolean).join(' · ');
+   button.onclick=()=>viewJob(key);rows.append(button);cursor.continue();
+  };
+  request.onerror=()=>{db.close();$('history').textContent='작업 기록을 열 수 없습니다.'}
+ }catch{$('history').textContent='작업 기록을 열 수 없습니다.'}
+}
+$('log').ontoggle=()=>{if($('log').open)showHistory()};
+$('form').onsubmit=async event=>{
+ event.preventDefault();if($('save').disabled)return;
+ const ids=targets.size?[...targets]:chosen!==null?[features[chosen].id]:[];
+ if(!ids.length){$('status').textContent='도면에서 작업 수목을 선택하세요.';startPicking();return}
+ const memo=$('memo').value.trim();
+ if(!memo){$('status').textContent='점검 또는 작업 내용을 입력하세요.';$('memo').focus();return}
+ const names=[...new Set(ids.map(id=>selectedSpecies.get(id)||$('species').value))];
+ if((seasonalTasks.includes(task)||task===removalTask)&&features.some(f=>ids.includes(f.id)&&(selectedSpecies.get(f.id)||$('species').value)!==$('species').value)){
+  $('status').textContent='이 월동 작업에 해당하는 수종만 선택하세요.';return
+ }
+ const job={time:new Date().toISOString(),name:names.join(', '),task,place:$('place').value.trim(),memo,targetIds:ids,targetLabels:ids.map(id=>caption(featureById.get(id),selectedSpecies.get(id)||$('species').value)),photos:Array.from($('attachments').files)};
+ $('save').disabled=true;
+ try{
+  const db=await openLog();
+  try{await new Promise((resolve,reject)=>{
+   const tx=db.transaction('jobs','readwrite');tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+   tx.objectStore('jobs').add(job);
+  })}finally{db.close()}
+  closeReview();picking=false;targets.clear();selectedSpecies.clear();chosen=null;
+  $('memo').value='';$('attachments').value='';$('attachments').onchange();updateMarks($('species').value);
+  $('status').textContent=ids.length+'곳 · 사진 '+job.photos.length+'장 저장됨';
+  if($('log').open)showHistory();
+ }catch{$('status').textContent='저장하지 못했습니다. 기기 저장 공간을 확인한 뒤 다시 시도하세요.'}
+ finally{$('save').disabled=false}
+};
+const seoulMonth=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',month:'numeric'});
+function showMonthly(month=Number(seoulMonth.format(new Date()))){
+ const list=$('monthlyList');
+ const due=plants.filter(plant=>plant.months.includes(month));
+ $('monthlyTitle').textContent=month+'월 우선 점검';
+ $('monthlyNote').textContent='항목을 눌러 점검 방법을 확인하세요.';
+ list.replaceChildren();
+ function shortcut(label,name,action){
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent=label;
+  button.onclick=()=>{
+   chosen=null;
+   task=action;
+   if(name)$('species').value=name;
+   render();
+   $('name').setAttribute('tabindex','-1');
+   $('name').focus();
+  };
+  list.append(button);
+ }
+ if(month===11||month===3){
+  for(const [name,[install]] of Object.entries(winterCare)){
+   const action=month===11?install:removalTask;
+   shortcut(name+' · '+action,name,action);
+  }
+ }
+ if(month>=3&&month<=10)shortcut('전체 수종 · 병해충 확인',null,pestTask);
+ for(const plant of due)shortcut(plant.name+' · 전정 확인',plant.name,'전정');
+ if(!list.children.length)$('monthlyNote').textContent='이번 달에 예정된 점검 항목이 없습니다.';
+}
+window.addEventListener('pageshow',()=>showMonthly());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)showMonthly()});
+
+const previewUrls=[];
+function clearUrls(urls){while(urls.length)URL.revokeObjectURL(urls.pop())}
+function photoTile(file,url){
+ const tile=document.createElement('button');
+ tile.type='button';tile.className='photoTile';
+ const img=document.createElement('img');img.src=url;img.alt=file.name||'현장 사진';
+ const caption=document.createElement('span');caption.textContent=file.name||'사진 크게 보기';
+ img.onerror=()=>{img.hidden=true;caption.textContent=(file.name||'사진')+' · 원본 보기'};
+ tile.append(img,caption);
+ tile.onclick=()=>{
+  $('largePhoto').src=url;$('largePhoto').alt=file.name||'현장 사진';
+  $('photoLink').href=url;$('photoLink').download=file.name||'현장사진';
+  $('photoCaption').textContent=file.name||'현장 사진';$('photoDialog').showModal();
+ };
+ return tile;
+}
+$('attachments').onchange=()=>{
+ clearUrls(previewUrls);$('draftPhotos').replaceChildren();
+ for(const file of $('attachments').files){
+  const url=URL.createObjectURL(file);previewUrls.push(url);$('draftPhotos').append(photoTile(file,url));
+ }
+};
+$('closePhoto').onclick=()=>$('photoDialog').close();
+const seoulDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
+const dateOf=job=>seoulDate.format(new Date(job.time));
+$('reportMonth').value=seoulDate.format(new Date()).slice(0,7);
+async function monthJobs(month){
+ const db=await openLog();
+ try{return await new Promise((resolve,reject)=>{
+  const rows=[];const req=db.transaction('jobs').objectStore('jobs').openCursor();
+  req.onsuccess=()=>{const cursor=req.result;if(!cursor){resolve(rows.sort((a,b)=>new Date(a.time)-new Date(b.time)));return}
+   const row=cursor.value;if(Number.isFinite(Date.parse(row.time))&&dateOf(row).startsWith(month+'-'))rows.push(row);cursor.continue()};
+  req.onerror=()=>reject(req.error);
+ })}finally{db.close()}
+}
+function saveFile(blob,name){
+ const url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+const bytes=text=>new TextEncoder().encode(text);
+function pack(parts){
+ const result=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let offset=0;
+ for(const part of parts){result.set(part,offset);offset+=part.length}return result;
+}
+function zipParts(files){
+ const local=[],directory=[];let offset=0;
+ function header(size){const data=new Uint8Array(size),view=new DataView(data.buffer);return {data,u16:(i,n)=>view.setUint16(i,n,true),u32:(i,n)=>view.setUint32(i,n,true)}}
+ for(const [path,xml] of Object.entries(files)){
+  const name=bytes(path),body=bytes(xml);let crc=-1;
+  for(const byte of body){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
+  crc=(crc^-1)>>>0;const h=header(30),c=header(46);
+  h.u32(0,0x04034b50);h.u16(4,20);h.u16(12,33);h.u32(14,crc);h.u32(18,body.length);h.u32(22,body.length);h.u16(26,name.length);
+  c.u32(0,0x02014b50);c.u16(4,20);c.u16(6,20);c.u16(14,33);c.u32(16,crc);c.u32(20,body.length);c.u32(24,body.length);c.u16(28,name.length);c.u32(42,offset);
+  local.push(h.data,name,body);directory.push(c.data,name);offset+=30+name.length+body.length;
+ }
+ const central=pack(directory),end=header(22),count=Object.keys(files).length;
+ end.u32(0,0x06054b50);end.u16(8,count);end.u16(10,count);end.u32(12,central.length);end.u32(16,offset);
+ return pack([...local,central,end.data]);
+}
+function makeExcel(jobs){
+ const escape=s=>String(s??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+ const rows=[['작업일','작업시각(한국)','수종','작업 종류','위치','작업 대상','점검·작업 내용','사진 수','사진 파일명'],...jobs.map(j=>[dateOf(j),new Date(j.time).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour12:false}),j.name,j.task,j.place,targetText(j),j.memo,j.photos?.length||0,(j.photos||[]).map(p=>p.name||'현장 사진').join(', ')])];
+ const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+ const sheet=rows.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,k)=>{const addr=String.fromCharCode(65+k)+(i+1);return typeof v==='number'?'<c r="'+addr+'"><v>'+v+'</v></c>':'<c r="'+addr+'" t="inlineStr"><is><t xml:space="preserve">'+escape(v)+'</t></is></c>'}).join('')+'</row>').join('');
+ const relationships=(type,target)=>'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/'+type+'" Target="'+target+'"/></Relationships>';
+ return zipParts({'[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>','_rels/.rels':relationships('officeDocument','xl/workbook.xml'),'xl/workbook.xml':'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="작업 결과" sheetId="1" r:id="rId1"/></sheets></workbook>','xl/_rels/workbook.xml.rels':relationships('worksheet','worksheets/sheet1.xml'),'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+ns+'"><cols>'+[15,18,26,23,30,40,65,12,45].map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+sheet+'</sheetData><autoFilter ref="A1:I'+rows.length+'"/></worksheet>'});
+}
+function pdfBytes(pages,width,height){
+ const parts=[],offsets=[0];let size=0;
+ const put=v=>{const b=typeof v==='string'?bytes(v):v;parts.push(b);size+=b.length};
+ const object=(id,body)=>{offsets[id]=size;put(id+' 0 obj\n');for(const part of body)put(part);put('\nendobj\n')};
+ put('%PDF-1.4\n');object(1,['<< /Type /Catalog /Pages 2 0 R >>']);
+ object(2,['<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((p,i)=>(3+i*3)+' 0 R').join(' ')+'] >>']);
+ pages.forEach((jpg,i)=>{const id=3+i*3,cmd='q 595.28 0 0 841.89 0 0 cm /PageImage Do Q';
+ object(id,['<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /PageImage '+(id+1)+' 0 R >> >> /Contents '+(id+2)+' 0 R >>']);
+ object(id+1,['<< /Type /XObject /Subtype /Image /Width '+width+' /Height '+height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n',jpg,'\nendstream']);
+ object(id+2,['<< /Length '+cmd.length+' >>\nstream\n'+cmd+'\nendstream']);});
+ const xref=size;put('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');for(const pos of offsets.slice(1))put(String(pos).padStart(10,'0')+' 00000 n \n');
+ put('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF');return pack(parts);
+}
+async function makePdf(month,jobs){
+ const W=1240,H=1754,M=72,pages=[];
+ const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
+ const ctx=canvas.getContext('2d');let y=0;
+ function font(size,bold=false){ctx.font=(bold?'bold ':'')+size+'px "Malgun Gothic","Apple SD Gothic Neo",sans-serif'}
+ function begin(){ctx.fillStyle='white';ctx.fillRect(0,0,W,H);ctx.fillStyle='#214936';font(25,true);ctx.fillText('포레나 영흥숲  |  조경관리',M,78);font(22);ctx.textAlign='right';ctx.fillText(month+'   ·   '+(pages.length+1)+'쪽',W-M,78);ctx.textAlign='left';ctx.fillRect(M,97,W-M*2,3);y=156}
+ async function finish(){const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.9));if(!blob)throw Error('페이지 생성 실패');pages.push(new Uint8Array(await blob.arrayBuffer()))}
+ async function room(height){if(y+height>H-M){await finish();begin()}}
+ async function line(text,size=27,bold=false,label=''){font(size,bold);let buf='',first=true;
+  const valueX=label?M+192:M;
+  async function flush(){
+   await room(size+15);font(size,bold);ctx.fillStyle='#20332b';
+   if(label&&first){
+    ctx.fillText('·',M,y);
+    const chars=Array.from(label.replace(/ /g,''));
+    const gap=chars.length===2?100:33.333;
+    chars.forEach((ch,i)=>ctx.fillText(ch,M+22+i*gap,y));
+    ctx.fillText(':',M+160,y);
+   }
+   ctx.fillText(buf,valueX,y);first=false;y+=size+13;buf='';
+  }
+  for(const char of String(text??'')){if(char==='\n'){await flush();continue}if(buf&&ctx.measureText(buf+char).width>W-M-valueX)await flush();buf+=char}await flush();
+ }
+ begin();await line(month.replace('-','년 ')+'월 조경 작업 보고서',45,true);
+ const roles=['담당자','과장','소장'];const cell=150,top=y;
+ roles.forEach((role,i)=>{const x=W-M-cell*(3-i);ctx.strokeStyle='#66766e';ctx.strokeRect(x,top,cell,112);ctx.strokeRect(x,top,cell,40);ctx.textAlign='center';font(23,true);ctx.fillText(role,x+cell/2,top+29)});ctx.textAlign='left';y=top+163;
+ await line('작업 기록 '+jobs.length+'건   ·   현장 사진 '+jobs.reduce((n,j)=>n+(j.photos?.length||0),0)+'장',29,true);
+ for(const [index,j] of jobs.entries()){
+  await room(175);y+=18;await line((index+1)+'. '+dateOf(j)+'   '+j.task,32,true);
+  await line(j.name||'—',27,false,'수종');
+  await line(j.place||'—',27,false,'위치');
+  await line(targetText(j)||'—',27,false,'작업 대상');
+  await line(j.memo||'기재 없음',27,false,'작업 내용');
+  for(const [i,file] of (j.photos||[]).entries()){
+   const url=URL.createObjectURL(file);
+   try{const img=new Image();img.src=url;await img.decode();const scale=Math.min((W-2*M)/img.width,420/img.height);
+    const height=img.height*scale;await room(height+95);await line('기록 '+(index+1)+' · 사진 '+(i+1),23);ctx.drawImage(img,M,y-8,img.width*scale,height);y+=height+22;
+   }catch{await line('사진 '+(i+1)+' · 미리보기 불가 ('+(file.name||'원본 사진')+')',23)}
+   finally{URL.revokeObjectURL(url)}
+  }
+ }
+ await finish();return pdfBytes(pages,W,H);
+}
+async function exportMonth(format){
+ const month=$('reportMonth').value;if(!month){$('exportStatus').textContent='보고할 월을 선택하세요.';return}
+ $('pdfExport').disabled=$('excelExport').disabled=true;$('exportStatus').textContent='작업 기록을 모으는 중…';
+ try{const jobs=await monthJobs(month);if(!jobs.length){$('exportStatus').textContent='선택한 달에 저장된 작업 기록이 없습니다.';return}
+ const pdf=format==='pdf',data=pdf?await makePdf(month,jobs):makeExcel(jobs);
+ saveFile(new Blob([data],{type:pdf?'application/pdf':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'조경_'+month+'_'+(pdf?'월별보고서.pdf':'작업결과.xlsx'));
+ $('exportStatus').textContent=jobs.length+'건 · '+(pdf?'PDF':'엑셀')+' 파일을 생성했습니다.';
+ }catch{$('exportStatus').textContent='파일을 만들지 못했습니다. 저장 공간을 확인하고 다시 시도하세요.'}
+ finally{$('pdfExport').disabled=$('excelExport').disabled=false}
+}
+$('pdfExport').onclick=()=>exportMonth('pdf');$('excelExport').onclick=()=>exportMonth('xlsx');
+
+buildMarks();zoom(0);render();showMonthly();
+</script></html>
