@@ -1,0 +1,6 @@
+*
+!.gitignore
+!build.py
+!module.json
+!staff.template.html
+!README.md
