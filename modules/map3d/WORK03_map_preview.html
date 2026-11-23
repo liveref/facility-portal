@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>층별 공간지도</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#172f42;font:16px/1.5 system-ui,sans-serif}header{background:#153448;color:white;padding:20px max(5vw,18px)}h1{margin:0;font-size:25px}main{max-width:1150px;margin:auto;padding:24px 16px}.filters,nav{display:flex;flex-wrap:wrap;gap:10px;align-items:end}label{display:grid;gap:4px;font-size:14px}button,select,input{font:inherit;color:inherit;background:white;border:1px solid #a7bac0;border-radius:6px;padding:8px 12px;min-height:44px}button{cursor:pointer}button:disabled{opacity:.5}.layout{display:grid;grid-template-columns:3fr 1fr;gap:16px;margin-top:16px}.sheet,aside{background:white;padding:16px;border-radius:10px;border:1px solid #d1dcdf}nav{justify-content:flex-end}#viewport{overflow:auto;height:clamp(250px,47vh,540px);background:#edf2ef;margin-top:12px}svg{display:block;width:100%;height:100%}svg text{font-size:3px;pointer-events:none;fill:#122e3f}.area{cursor:pointer}.area rect{fill:#d9e7e6;fill-opacity:.8;stroke:#809c9c;stroke-width:.25}.area.selected rect{fill:#9edbc8;stroke:#16735a;stroke-width:.8}h2{font-size:18px;margin-top:0}#matches{display:grid;gap:6px;margin-top:8px}#status{min-height:1.5em}#save{background:#163e50;color:white}@media(max-width:700px){.layout{grid-template-columns:1fr}main{padding:14px 10px}.sheet{padding:8px}#viewport{height:36vh}}
+</style>
+<header><h1>층별 공간지도</h1>가상 단지 · 시험 도면</header><nav aria-label="시험 화면 전환" style="justify-content:center;padding:8px"><button id="staffMode" disabled>직원 화면</button><button id="adminMode">관리자 체험</button></nav>
+<main><div class="filters"><label>동<select id="building"></select></label><label>층<select id="floor"></select></label><label>분야<select id="layer"><option>전체</option><option>건축</option><option>기계</option></select></label></div>
+<div class="layout"><section class="sheet" aria-label="평면도"><nav><button id="minus" aria-label="축소">−</button><button id="reset">전체 보기</button><button id="plus" aria-label="확대">＋</button></nav><div id="viewport"><svg id="map" viewBox="0 0 100 70" aria-label="층별 구역"></svg></div></section>
+<aside><h2>구역 찾기</h2><input type="search" id="query" aria-label="구역명 검색" placeholder="구역명 검색" style="width:100%"><div id="matches"></div><p id="detail"></p><div id="editor" hidden><button id="save" disabled>초안 저장</button> <button id="approve" disabled>검토한 초안 승인</button></div></aside></div><p id="status" role="status"></p></main>
+<script>const offlineRows={"/api/v1/map3d/drawing?building=%EA%B0%80%EB%8F%99&floor=1%EC%B8%B5":{"revision":2,"approved":true,"walls":[[0.08,0.12,0.48999999999999994,0.33],[0.57,0.12,0.3500000000000001,0.33],[0.08,0.6,0.45,0.27],[0.53,0.6,0.39,0.27]],"zones":[{"name":"자료실","layer":"건축","box":[0.08,0.12,0.48999999999999994,0.33]},{"name":"작업실","layer":"건축","box":[0.57,0.12,0.3500000000000001,0.33]},{"name":"설비실","layer":"기계","box":[0.08,0.6,0.45,0.27]},{"name":"창고","layer":"건축","box":[0.53,0.6,0.39,0.27]}]},"/api/v1/map3d/drawing?building=%EA%B0%80%EB%8F%99&floor=2%EC%B8%B5":null,"/api/v1/map3d/drawing?building=%EB%82%98%EB%8F%99&floor=1%EC%B8%B5":{"revision":1,"approved":true,"walls":[[0.08,0.12,0.35,0.33],[0.43,0.12,0.49000000000000005,0.33],[0.08,0.6,0.45,0.27],[0.53,0.6,0.39,0.27]],"zones":[{"name":"자료실","layer":"건축","box":[0.08,0.12,0.35,0.33]},{"name":"작업실","layer":"건축","box":[0.43,0.12,0.49000000000000005,0.33]},{"name":"설비실","layer":"기계","box":[0.08,0.6,0.45,0.27]},{"name":"창고","layer":"건축","box":[0.53,0.6,0.39,0.27]}]}};const offlineSpaces=[{"building":"가동","floor":"1층"},{"building":"가동","floor":"2층"},{"building":"나동","floor":"1층"}];
+const drafts = new Map();
+window.fetch = async function(path, options = {}) {
+  const reply = (data,status=200) => new Response(JSON.stringify(data),{status});
+  if(path.endsWith('/spaces'))return reply(offlineSpaces);
+  const review = path.includes('/review?');
+  const key = path.replace('/review?', '/drawing?');
+  if(review && !save)return reply(null,403);
+  const latest = drafts.get(key) || offlineRows[key];
+  if(!options.method)return reply(review ? latest : offlineRows[key]);
+  if(!review || !latest)return reply(null,403);
+  const edit = JSON.parse(options.body);
+  if(edit.revision !== latest.revision)return reply(null,409);
+  if(options.method === 'PUT'){
+    const next = JSON.parse(JSON.stringify(latest));
+    next.zones[edit.index].box = edit.box;
+    next.revision++;
+    next.approved = false;
+    drafts.set(key,next);
+  }else if(options.method === 'POST' && drafts.has(key)){
+    offlineRows[key] = {...latest,approved:true};
+    drafts.delete(key);
+  }else{return reply(null,409);}
+  return reply({});
+};
+'use strict';
+const el=id=>document.getElementById(id);
+const map=el('map'), viewport=el('viewport');
+let save=null;
+let spaces=[], drawing=null, selected=-1, zoom=1, generation=0, corner=null, pending=null;
+const approve=el('approve');
+const endpoint=()=>'/api/v1/map3d/'+(save?'review?':'drawing?')+new URLSearchParams({building:el('building').value,floor:el('floor').value});
+function options(id,items){el(id).replaceChildren(...[...new Set(items)].map(s=>new Option(s,s)));}
+function svg(tag,attrs,parent=map){
+  const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
+  parent.append(node);return node;
+}
+function rect(box,attrs,parent){
+  const [x,y,w,h]=box;
+  return svg('rect',{x:x*100,y:y*70,width:w*100,height:h*70,...attrs},parent);
+}
+function scale(value){
+  zoom=Math.max(1,Math.min(4,value));
+  map.style.width=zoom*100+'%';map.style.height=zoom*100+'%';
+}
+// Touch scrolling is native. Mouse dragging uses the same scroll viewport.
+let pan=null, moved=false;
+viewport.onpointerdown=e=>{
+  moved=false;
+  if(e.pointerType==='mouse'&&e.button===0&&zoom>1)pan=[e.clientX,e.clientY,viewport.scrollLeft,viewport.scrollTop];
+};
+viewport.onpointermove=e=>{
+  if(!pan||!e.buttons){pan=null;return;}
+  const dx=e.clientX-pan[0],dy=e.clientY-pan[1];
+  if(Math.hypot(dx,dy)>4){moved=true;viewport.setPointerCapture(e.pointerId);}
+  if(moved)viewport.scrollTo(pan[2]-dx,pan[3]-dy);
+};
+viewport.onpointerup=viewport.onpointercancel=()=>{pan=null;};
+viewport.addEventListener('click',e=>{if(moved){e.stopPropagation();moved=false;}},true);
+function clearSelection(){selected=-1;corner=null;pending=null;}
+function choose(index,center){
+  clearSelection();selected=index;render();
+  if(center){
+    scale(Math.max(2,zoom));
+    const bounds=map.querySelector('.selected').getBoundingClientRect(), frame=viewport.getBoundingClientRect();
+    viewport.scrollBy(bounds.x+bounds.width/2-frame.x-frame.width/2,bounds.y+bounds.height/2-frame.y-frame.height/2);
+  }
+}
+function render(){
+  map.replaceChildren();el('matches').replaceChildren();
+  el('detail').textContent='';if(save){save.disabled=!pending;approve.disabled=!drawing||drawing.approved||Boolean(pending)||Boolean(corner);}
+  if(!drawing)return;
+  for(const box of drawing.walls)rect(box,{fill:'#fbfcf8',stroke:'#385766','stroke-width':1});
+  const term=el('query').value.trim();
+  drawing.zones.forEach((zone,i)=>{
+    if(el('layer').value!=='전체'&&zone.layer!==el('layer').value)return;
+    const box=i===selected&&pending?pending:zone.box;
+    const group=svg('g',{class:'area'+(i===selected?' selected':'')});
+    rect(box,{},group);
+    svg('text',{x:(box[0]+box[2]/2)*100,y:(box[1]+box[3]/2)*70,'text-anchor':'middle'},group).textContent=zone.name;
+    group.onclick=event=>{if(!(save&&selected>=0)){event.stopPropagation();choose(i,false);}};
+    if(zone.name.includes(term)){
+      const button=document.createElement('button');button.textContent=zone.name;
+      button.onclick=()=>choose(i,!save);el('matches').append(button);
+    }
+  });
+  if(!el('matches').children.length)el('matches').textContent='일치하는 구역이 없습니다.';
+  if(selected>=0){
+    const zone=drawing.zones[selected];
+    el('detail').textContent=[el('building').value,el('floor').value,zone.name,zone.layer].join(' · ');
+    if(save)el('detail').textContent+=' — 도면에서 구역의 두 대각 꼭짓점을 차례로 선택하세요.';
+  }
+}
+map.addEventListener('click',event=>{
+  if(!save||selected<0||!drawing)return;
+  const pos=new DOMPoint(event.clientX,event.clientY).matrixTransform(map.getScreenCTM().inverse());
+  const point=[pos.x/100,pos.y/70];
+  if(point.some(n=>n<0||n>1))return;
+  if(!corner){corner=point;pending=null;save.disabled=true;approve.disabled=true;el('status').textContent='반대쪽 꼭짓점을 선택하세요.';return;}
+  const [a,b]=corner;corner=null;
+  const box=[Math.min(a,point[0]),Math.min(b,point[1]),Math.abs(a-point[0]),Math.abs(b-point[1])];
+  pending=box[2]>=.02&&box[3]>=.02?box:null;
+  el('status').textContent=pending?'선택 범위를 확인한 뒤 저장하세요.':'구역이 너무 작습니다. 두 점을 다시 선택하세요.';render();
+});
+async function load(){
+  const token=++generation;drawing=null;clearSelection();scale(1);render();
+  el('status').textContent='도면을 불러오는 중입니다.';
+  try{
+    const response=await fetch(endpoint());if(!response.ok)throw Error();
+    const data=await response.json();if(token!==generation)return;
+    drawing=data;render();el('status').textContent=data?'시험 도면 · 개정 '+data.revision+(data.approved?' · 승인본':' · 검토 대기'):'이 층에는 승인된 도면이 없습니다.';
+  }catch{if(token===generation)el('status').textContent='도면을 불러오지 못했습니다. 연결을 확인하고 다시 조회하세요.';}
+}
+function floors(){options('floor',spaces.filter(s=>s.building===el('building').value).map(s=>s.floor));return load();}
+el('building').onchange=floors;el('floor').onchange=load;
+el('layer').onchange=()=>{clearSelection();render();};el('query').oninput=render;
+el('minus').onclick=()=>scale(zoom/1.5);el('plus').onclick=()=>scale(zoom*1.5);
+el('reset').onclick=()=>{scale(1);viewport.scrollTo(0,0);};
+approve.onclick=async()=>{
+  const token=generation;
+  approve.disabled=true;
+  try{
+    const response=await fetch(endpoint(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:drawing.revision})});
+    if(token!==generation)return;
+    if(response.status===409){await load();el('status').textContent='개정 상태가 변경되었습니다. 최신 도면을 다시 확인하세요.';return;}
+    if(!response.ok)throw Error();
+    await load();
+  }catch{if(token===generation){el('status').textContent='승인 결과를 확인하지 못했습니다. 새로고침해 주세요.';}}
+};
+el('save').onclick=async()=>{
+  const token=generation;save.disabled=true;
+  try{
+    const r=await fetch(endpoint(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:drawing.revision,index:selected,box:pending})});
+    if(token!==generation)return;
+    if(r.status===409){await load();el('status').textContent='개정이 변경되었습니다. 최신 도면에서 범위를 다시 선택하세요.';return;}
+    if(!r.ok)throw Error();await load();
+  }catch{if(token===generation){el('status').textContent='저장 결과를 확인하지 못했습니다. 다시 조회하거나 재시도하세요.';render();}}
+};
+
+function changeMode(edit) {
+  save=edit?el('save'):null;
+  el('editor').hidden=!edit;
+  el('adminMode').disabled=edit;
+  el('staffMode').disabled=!edit;
+  return load();
+}
+el('adminMode').onclick=()=>changeMode(true);
+el('staffMode').onclick=()=>changeMode(false);
+(async()=>{
+  try{const r=await fetch('/api/v1/map3d/spaces');if(!r.ok)throw Error();
+    spaces=await r.json();options('building',spaces.map(s=>s.building));await floors();
+  }catch{el('status').textContent='공간 목록을 불러오지 못했습니다. 새로고침해 주세요.';}
+})();
+</script></html>
