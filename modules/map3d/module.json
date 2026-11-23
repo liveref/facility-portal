@@ -1,0 +1,10 @@
+{
+  "id": "map3d",
+  "label": "설비지도",
+  "entry": "/modules/map3d/",
+  "contractVersion": 1,
+  "permissions": [
+    "map3d.read",
+    "map3d.write"
+  ]
+}
