@@ -26,7 +26,11 @@ try{
  assert.ok(await js("Math.abs(map.querySelector('.selected rect').getBoundingClientRect().x-map.firstChild.getBoundingClientRect().x)<0.01"));
  await js("el('layer').value='기계';el('layer').onchange();");assert.equal(await js("map.querySelectorAll('.area').length"),1);
  await js("el('query').value='';el('query').oninput();el('matches').firstChild.click();el('reset').click(); for(const [x,y] of [[10,40],[50,60]]){const p=new DOMPoint(x,y).matrixTransform(map.getScreenCTM());map.dispatchEvent(new MouseEvent('click',{clientX:p.x,clientY:p.y,bubbles:true}));}el('save').click()");
- await wait("el('status').textContent.includes('개정 3')");
+ await wait("el('status').textContent.includes('검토 대기') && !el('approve').disabled");
+ assert.equal(await js("fetch('/api/v1/map3d/drawing?building=가동&floor=1층').then(r=>r.json()).then(d=>d.revision)"),2);
+ await js("el('approve').click()");
+ await wait("el('status').textContent.includes('개정 3 · 승인본') && el('approve').disabled");
+ assert.equal(await js("fetch('/api/v1/map3d/drawing?building=가동&floor=1층').then(r=>r.json()).then(d=>d.revision)"),3);
  await run('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  assert.ok(await js("document.documentElement.scrollWidth<=390"));
  await js("el('floor').value='2층';el('floor').onchange()");await wait("el('status').textContent.includes('승인된 도면이 없습니다')");
