@@ -2,7 +2,8 @@
 const el=id=>document.getElementById(id);
 const map=el('map'), viewport=el('viewport'), save=el('save');
 let spaces=[], drawing=null, selected=-1, zoom=1, generation=0, corner=null, pending=null;
-const endpoint=()=>'/api/v1/map3d/drawing?'+new URLSearchParams({building:el('building').value,floor:el('floor').value});
+const approve=el('approve');
+const endpoint=()=>'/api/v1/map3d/'+(save?'review?':'drawing?')+new URLSearchParams({building:el('building').value,floor:el('floor').value});
 function options(id,items){el(id).replaceChildren(...[...new Set(items)].map(s=>new Option(s,s)));}
 function svg(tag,attrs,parent=map){
   const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
@@ -42,7 +43,7 @@ function choose(index,center){
 }
 function render(){
   map.replaceChildren();el('matches').replaceChildren();
-  el('detail').textContent='';if(save)save.disabled=!pending;
+  el('detail').textContent='';if(save){save.disabled=!pending;approve.disabled=!drawing||drawing.approved||Boolean(pending)||Boolean(corner);}
   if(!drawing)return;
   for(const box of drawing.walls)rect(box,{fill:'#fbfcf8',stroke:'#385766','stroke-width':1});
   const term=el('query').value.trim();
@@ -70,7 +71,7 @@ map.addEventListener('click',event=>{
   const pos=new DOMPoint(event.clientX,event.clientY).matrixTransform(map.getScreenCTM().inverse());
   const point=[pos.x/100,pos.y/70];
   if(point.some(n=>n<0||n>1))return;
-  if(!corner){corner=point;pending=null;save.disabled=true;el('status').textContent='반대쪽 꼭짓점을 선택하세요.';return;}
+  if(!corner){corner=point;pending=null;save.disabled=true;approve.disabled=true;el('status').textContent='반대쪽 꼭짓점을 선택하세요.';return;}
   const [a,b]=corner;corner=null;
   const box=[Math.min(a,point[0]),Math.min(b,point[1]),Math.abs(a-point[0]),Math.abs(b-point[1])];
   pending=box[2]>=.02&&box[3]>=.02?box:null;
@@ -82,7 +83,7 @@ async function load(){
   try{
     const response=await fetch(endpoint());if(!response.ok)throw Error();
     const data=await response.json();if(token!==generation)return;
-    drawing=data;render();el('status').textContent=data?'시험 도면 · 개정 '+data.revision:'이 층에는 승인된 도면이 없습니다.';
+    drawing=data;render();el('status').textContent=data?'시험 도면 · 개정 '+data.revision+(data.approved?' · 승인본':' · 검토 대기'):'이 층에는 승인된 도면이 없습니다.';
   }catch{if(token===generation)el('status').textContent='도면을 불러오지 못했습니다. 연결을 확인하고 다시 조회하세요.';}
 }
 function floors(){options('floor',spaces.filter(s=>s.building===el('building').value).map(s=>s.floor));return load();}
@@ -90,6 +91,17 @@ el('building').onchange=floors;el('floor').onchange=load;
 el('layer').onchange=()=>{clearSelection();render();};el('query').oninput=render;
 el('minus').onclick=()=>scale(zoom/1.5);el('plus').onclick=()=>scale(zoom*1.5);
 el('reset').onclick=()=>{scale(1);viewport.scrollTo(0,0);};
+if(approve)approve.onclick=async()=>{
+  const token=generation;
+  approve.disabled=true;
+  try{
+    const response=await fetch(endpoint(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:drawing.revision})});
+    if(token!==generation)return;
+    if(response.status===409){await load();el('status').textContent='개정 상태가 변경되었습니다. 최신 도면을 다시 확인하세요.';return;}
+    if(!response.ok)throw Error();
+    await load();
+  }catch{if(token===generation){el('status').textContent='승인 결과를 확인하지 못했습니다. 새로고침해 주세요.';}}
+};
 if(save)save.onclick=async()=>{
   const token=generation;save.disabled=true;
   try{
