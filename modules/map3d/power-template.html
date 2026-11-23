@@ -33,4 +33,101 @@ function draw(){
 el('building').onchange=()=>{lines();draw()};el('line').onchange=draw;el('floor').onchange=()=>{active=4;draw()};
 el('scene').onclick=e=>{const n=e.target.closest('[data-step]');if(n){active=Number(n.dataset.step);draw()}};
 model.images.forEach(([name,url])=>{const d=document.createElement('details'),s=document.createElement('summary'),a=document.createElement('a'),im=new Image();s.textContent=name;im.alt=name;im.src=url;a.href=url;a.download=name+'.png';a.append(im);d.append(s,a);el('sheets').append(d)});draw();
-</script></html>
+</script><script>(() => {
+ const by=id=>document.getElementById(id);
+ const scene=by('scene'), cfg=model.spatial;
+ if(!cfg)return;
+ const ns='http://www.w3.org/2000/svg';
+ const toolbar=document.createElement('nav');
+ toolbar.setAttribute('aria-label','3D 보기 선택');
+ scene.closest('figure').before(toolbar);
+ let mode='room',yaw=-.32,pitch=.58,zoom=1,selected=cfg.cabinets.findIndex(c=>c.role==='transformer'),drag;
+ const buttons={};
+ function control(key,text,fn){const b=document.createElement('button');buttons[key]=b;b.textContent=text;b.onclick=fn;toolbar.append(b);}
+ function reset(){yaw=mode==='room'?-.32:-.44;pitch=mode==='room'?.58:.36;zoom=1;refresh();}
+ control('room','전기실 내부',()=>{mode='room';reset()});
+ control('route','층까지 연결',()=>{mode='route';reset()});
+ control('minus','축소',()=>{zoom=Math.max(.7,zoom-.2);refresh()});
+ control('plus','확대',()=>{zoom=Math.min(2,zoom+.2);refresh()});
+ control('reset','시점 복원',reset);
+ const desc=document.createElement('p');desc.style.cssText='font-size:14px;color:#38535b;margin:8px 0';
+ scene.closest('figure').after(desc);
+ scene.style.cssText='width:100%;min-width:0;touch-action:none;cursor:grab;background:#102832;border-radius:9px';
+ scene.setAttribute('viewBox','0 0 760 465');
+ function refresh(){
+  scene.replaceChildren();const objects=[],labels=[];
+  const roomMode=mode==='room',scale=(roomMode?40:15)*zoom;
+  const center=roomMode?[0,0,1]:[0,0,9];
+  function project([x,z,h]){
+    x-=center[0];z-=center[1];h-=center[2];
+    const a=x*Math.cos(yaw)-z*Math.sin(yaw),b=x*Math.sin(yaw)+z*Math.cos(yaw);
+    return [380+a*scale,238+(b*Math.sin(pitch)-h*Math.cos(pitch))*scale,b*Math.cos(pitch)+h*Math.sin(pitch)];
+  }
+  const pos=p=>p.slice(0,2).join(',');
+  function node(tag,attrs,text){
+    const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));if(text)e.textContent=text;scene.append(e);return e;
+  }
+  function face(points,fill,part,outline='#60777c'){
+    const pp=points.map(project);objects.push({z:pp.reduce((a,p)=>a+p[2],0)/pp.length,paint:()=>node('polygon',{points:pp.map(pos).join(' '),fill,stroke:outline,'stroke-width':.75,...(part===null?{}:{'data-unit':part})})});
+  }
+  function box(x,z,h,w,d,height,colors,part=null){
+    const ring=[[x,z],[x+w,z],[x+w,z+d],[x,z+d]];
+    for(let i=0;i<4;i++){const a=ring[i],b=ring[(i+1)%4];face([[...a,h],[...b,h],[...b,h+height],[...a,h+height]],colors[i%2],part);}
+    face(ring.map(p=>[...p,h+height]),colors[2],part);
+  }
+  function stroke(points,color,width,dash){
+   node('polyline',{points:points.map(p=>pos(project(p))).join(' '),fill:'none',stroke:color,'stroke-width':width,'stroke-linejoin':'round','stroke-dasharray':dash||'none','pointer-events':'none'});
+  }
+  function label(point,text,color='#e3ecec',size=15,anchor='middle'){
+    const p=project(point);labels.push(()=>node('text',{x:p[0],y:p[1]-4,'text-anchor':anchor,style:'font:bold '+size+'px system-ui;fill:'+color+';paint-order:stroke;stroke:#132e38;stroke-width:3px;pointer-events:none'},text));
+  }
+  const base=['#536771','#697e84','#a6b6b8'],hot=['#34766e','#459388','#a8e7d4'];
+  if(roomMode){
+    const sheet=cfg.floor;const origin=project([sheet.x,sheet.z,0]),px=project([sheet.x+sheet.w,sheet.z,0]),py=project([sheet.x,sheet.z+sheet.d,0]);
+    node('image',{href:sheet.image,x:0,y:0,width:1,height:1,preserveAspectRatio:'none',transform:'matrix('+[px[0]-origin[0],px[1]-origin[1],py[0]-origin[0],py[1]-origin[1],origin[0],origin[1]].join(' ')+')',opacity:.85});
+    let x=cfg.start;
+    cfg.cabinets.forEach((c,i)=>{
+      const colors=i===selected?hot:base;box(x,cfg.z,0,c.width,cfg.depth,cfg.height,colors,i);
+      // Door recesses lie on the front face of each compartment.
+      for(let j=0;j<c.doors;j++){
+        const l=x+c.width*j/c.doors+.05,r=x+c.width*(j+1)/c.doors-.05,z=cfg.z+cfg.depth+.012;
+        face([[l,z,.18],[r,z,.18],[r,z,2.6],[l,z,2.6]],colors[0],i);
+        const cx=(l+r)/2;
+        for(let k=0;k<6;k++){const y=.8+k*.16;face([[cx-.19,z+.02,y],[cx+.19,z+.02,y],[cx+.19,z+.02,y+.05],[cx-.19,z+.02,y+.05]],'#364f56',i);}
+      }
+      label([x+c.width/2,cfg.z+cfg.depth/2,cfg.height+.15],c.name,i===selected?'#ffda91':'#fff',12);x+=c.width;
+    });
+    desc.textContent=cfg.cabinets[selected].name+' · '+cfg.cabinets[selected].description+'　|　E-003 · E-004 · E-044';
+  }else{
+    const f=Number(by('floor').value),branch=model.branches[by('building').value][by('line').value];
+    const group=Math.floor((f-1)/5),low=group*5+1;
+    box(-18,-2,0,11,5,.25,base);box(-17,-1,.25,3,2,2,active===0?hot:base,'s0');box(-12,-1,.25,3,2,2,active===1?hot:base,'s1');
+    box(-3,-1,.2,3,2,2,active===2?hot:base,'s2');
+    label([-12,0,3.6],model.trTag);label([-17,0,-1.4],'수전');label([-1,0,-1.5],branch.panel);
+    const yFloor=n=>2+n*1.09;
+    for(let n=1;n<=model.floors;n++){
+     const y=yFloor(n);box(7,-1,y,7,2.8,.12,n===f?hot:['#354c55','#425963','#637880'],'f'+n);
+    }
+    const end=yFloor(f)+.28;
+    box(10.7,.7,end,1.1,.65,.8,hot,'s4');
+    objects.sort((a,b)=>a.z-b.z).forEach(o=>o.paint());objects.length=0;
+    stroke([[-16,1,1.2],[-11,1,1.2],[-1,1,1.2],[6,1,1.2],[6,1,end],[11.2,1,end]],'#65edc5',3.6);
+    label([14.5,1,end],f+'층 WHM','#ffe1a2',15,'start');
+    label([6,1,(end+1)/2],low+'~'+(low+4)+'층 간선','#b8f3df',12,'end');
+    desc.textContent=by('building').value+'동 '+by('line').value+'계통 · 지하 1층 '+branch.panel+' → '+low+'~'+(low+4)+'층 간선 → '+f+'층 계량기. 연결선은 전기적 계통을 표시하며 배선의 실제 이동 경로는 현장 대조 전입니다.';
+  }
+  objects.sort((a,b)=>a.z-b.z).forEach(o=>o.paint());labels.forEach(fn=>fn());
+  buttons.room.setAttribute('aria-pressed',String(roomMode));buttons.route.setAttribute('aria-pressed',String(!roomMode));
+  if(roomMode)node('text',{x:16,y:28},'전기실 평면 위 큐비클 · 설비를 눌러 선택');
+  else node('text',{x:16,y:28},'전원 공급 경로 · 층판을 눌러 선택');
+ }
+ by('steps').addEventListener('click',()=>{mode='route'},true);
+ const oldDraw=draw;draw=function(){oldDraw();refresh()};
+ scene.onclick=null;
+ scene.onpointerdown=e=>{if(!e.isPrimary)return;drag={x:e.clientX,y:e.clientY,yaw,pitch,part:e.target.closest('[data-unit]')?.dataset.unit,moved:false};scene.setPointerCapture(e.pointerId)};
+ scene.onpointermove=e=>{if(!drag||!e.isPrimary)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)<5&&!drag.moved)return;drag.moved=true;yaw=drag.yaw+dx*.009;pitch=Math.max(.12,Math.min(1.25,drag.pitch+dy*.007));refresh()};
+ scene.onpointerup=e=>{if(!drag||!e.isPrimary)return;const {moved,part}=drag;drag=null;if(moved||part==null)return;if(mode==='room'){selected=Number(part);refresh()}else if(part.startsWith('f')){by('floor').value=part.slice(1);active=4;draw()}else{active=Number(part.slice(1));draw()}};
+ scene.onpointercancel=()=>{drag=null};
+ for(const id of ['floor','line','building'])by(id).addEventListener('change',()=>{mode='route';refresh()});
+ refresh();
+})();</script></html>
