@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>층별 공간지도</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#172f42;font:16px/1.5 system-ui,sans-serif}header{background:#153448;color:white;padding:20px max(5vw,18px)}h1{margin:0;font-size:25px}main{max-width:1150px;margin:auto;padding:24px 16px}.filters,nav{display:flex;flex-wrap:wrap;gap:10px;align-items:end}label{display:grid;gap:4px;font-size:14px}button,select,input{font:inherit;color:inherit;background:white;border:1px solid #a7bac0;border-radius:6px;padding:8px 12px;min-height:44px}button{cursor:pointer}button:disabled{opacity:.5}.layout{display:grid;grid-template-columns:3fr 1fr;gap:16px;margin-top:16px}.sheet,aside{background:white;padding:16px;border-radius:10px;border:1px solid #d1dcdf}nav{justify-content:flex-end}#viewport{overflow:auto;height:clamp(250px,47vh,540px);background:#edf2ef;margin-top:12px}svg{display:block;width:100%;height:100%}svg text{font-size:3px;pointer-events:none;fill:#122e3f}.area{cursor:pointer}.area rect{fill:#d9e7e6;fill-opacity:.8;stroke:#809c9c;stroke-width:.25}.area.selected rect{fill:#9edbc8;stroke:#16735a;stroke-width:.8}h2{font-size:18px;margin-top:0}#matches{display:grid;gap:6px;margin-top:8px}#status{min-height:1.5em}#save{background:#163e50;color:white}@media(max-width:700px){.layout{grid-template-columns:1fr}main{padding:14px 10px}.sheet{padding:8px}#viewport{height:36vh}}
+</style>
+<header><h1>층별 공간지도</h1>가상 단지 · 시험 도면</header>
+<main><div class="filters"><label>동<select id="building"></select></label><label>층<select id="floor"></select></label><label>분야<select id="layer"><option>전체</option><option>건축</option><option>기계</option></select></label></div>
+<div class="layout"><section class="sheet" aria-label="평면도"><nav><button id="minus" aria-label="축소">−</button><button id="reset">전체 보기</button><button id="plus" aria-label="확대">＋</button></nav><div id="viewport"><svg id="map" viewBox="0 0 100 70" aria-label="층별 구역"></svg></div></section>
+<aside><h2>구역 찾기</h2><input type="search" id="query" aria-label="구역명 검색" placeholder="구역명 검색" style="width:100%"><div id="matches"></div><p id="detail"></p><!--EDITOR--></aside></div><p id="status" role="status"></p></main>
+<script src="/modules/map3d/viewer.js"></script></html>
