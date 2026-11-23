@@ -20,10 +20,124 @@
   scene.style.touchAction='none';
   scene.style.background='#f2f1ed';
   scene.setAttribute('viewBox','0 0 720 410');
-  scene.style.maxHeight='65vh';
+  scene.style.maxHeight='none';scene.style.maxWidth='min(100%, 114vh)';scene.style.margin='0 auto';scene.style.aspectRatio='720 / 410';
   const note=panel.querySelector('small');
-  note.textContent='평면도 기준 실내 투시도 · 높이와 마감은 예시';
+  note.textContent='평면도 기준 실내 투시도 · 높이, 마감, 채광 및 발코니 배경은 예시';
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  // Bake the material and daylight layers once per room, then sample them in world space.
+  let surfaces, cachedRoom;
+  function bakeSurfaces(w,d,h){
+    let seed=7129;
+    const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    const size=640;
+    return Array.from({length:6},(_,side)=>{
+      const tile=document.createElement('canvas');tile.width=tile.height=size;
+      const g=tile.getContext('2d',{willReadFrequently:true});
+      g.scale(size,size);
+      const box=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h);};
+      function wash(x,y,r,stops){
+        const grad=g.createRadialGradient(x,y,.001,x,y,r);
+        stops.forEach(([p,c])=>grad.addColorStop(p,c));box(0,0,1,1,grad);
+      }
+      function gradient(x,y,xx,yy,stops){
+        const grad=g.createLinearGradient(x,y,xx,yy);
+        stops.forEach(([p,c])=>grad.addColorStop(p,c));return grad;
+      }
+      if(side===4){
+        box(0,0,1,1,'#b69772');
+        for(let j=0;j<22;j++){
+          const offset=random()*.4;
+          for(let k=-1;k<3;k++){
+            const x=k*.4+offset,y=j/22,shade=69+random()*7;
+            box(x,y,.399,1/22-.001,'hsl(33 38% '+shade+'%)');
+            for(let n=0;n<28;n++){
+              const sy=y+random()/22,span=.04+random()*.25,start=x+random()*(.4-span);
+              g.beginPath();g.moveTo(start,sy);
+              g.bezierCurveTo(start+span*.36,sy-.0018,start+span*.62,sy+.002,start+span,sy);
+              g.strokeStyle=n%3?'rgba(106,75,43,.13)':'rgba(255,246,216,.32)';g.lineWidth=.0007;g.stroke();
+            }
+          }
+        }
+        box(0,0,1,1,gradient(0,0,.1,1,[[0,'#59443542'],[.8,'#fffffa00'],[1,'#fff5d635']]));
+        // Daylight through the two panes, in floor coordinates.
+        g.save();g.shadowBlur=11;g.shadowColor='#fff2c8';
+        for(const [l,r] of [[.24,.49],[.51,.75]]){
+          g.beginPath();g.moveTo(l,.995);g.lineTo(r,.995);g.lineTo(r-.19,.47);g.lineTo(l-.19,.47);
+          g.closePath();g.fillStyle='rgba(255,244,208,.42)';g.fill();
+        }
+        g.restore();
+      }else if(side===5){
+        box(0,0,1,1,'#e4e0d8');wash(.48,1,.95,[[0,'#fffdf4'],[1,'#eeeae300']]);
+      }else{
+        box(0,0,1,1,['#e2dacf','#ece5d8','#e1dacf','#e9e2d6'][side]);
+        const nearWindow=side===1?1:side===3?0:.5;
+        wash(nearWindow,.60,.98,[[0,'rgba(255,255,245,.70)'],[1,'rgba(255,250,239,0)']]);
+        box(0,0,1,1,gradient(0,0,1,0,[[0,'#63564330'],[.05,'#63564309'],[.20,'#63564300'],[.86,'#63564300'],[1,'#63564324']]));
+        box(0,0,1,1,gradient(0,0,0,1,[[0,'#665b4f30'],[.045,'#665b4f08'],[.15,'#665b4f00'],[.93,'#665b4f00'],[1,'#665b4f28']]));
+        box(0,.962,1,.038,gradient(0,.962,0,1,[[0,'#b4ab9c'],[.12,'#eee9df'],[.8,'#d8d1c6'],[1,'#aa9e8d']]));
+        for(const [a,b,kind] of window.roomOpenings?.[index]?.[side]||[]){
+          const width=b-a,glass=kind==='glass',y=glass?.08:.13;
+          g.save();g.shadowColor='#453b2e66';g.shadowBlur=8;box(a,y,width,1-y,'#a39c8e');g.restore();
+          box(a+.004,y+.005,width-.008,1-y-.005,'#faf8f0');
+          if(glass){
+            box(a+.014,y+.014,width-.028,1-y-.026,gradient(a,y,b,1,[[0,'#78827b'],[.18,'#a0aaa3'],[1,'#dedfd4']]));
+            const l=a+.023,r=b-.023,top=y+.028,mid=(a+b)/2;
+            g.save();g.beginPath();g.rect(l,top,r-l,.976-top);g.clip();
+            box(l,top,r-l,1,gradient(0,top,0,.98,[[0,'#b4ccd2'],[.52,'#edf3ef'],[.72,'#f8f7ed'],[1,'#b3b5a9']]));
+            // A neutral balcony recess gives depth without inventing a site-specific view.
+            box(l,.68,r-l,.20,gradient(0,.68,0,.88,[[0,'#daded6'],[1,'#ecede5']]));
+            box(l,.875,r-l,.12,gradient(0,.875,0,.99,[[0,'#b6bbaf'],[1,'#d6d5c6']]));
+            for(const u of [.12,.83]){box(l+u*(r-l),top,.007,.77-top,'#c6cfca');box(l+u*(r-l)+.007,top,.003,.77-top,'#f3f4ed');}
+            box(l,.68,r-l,.008,'#f4f5ec');box(l,.689,r-l,.003,'#c2cac4');
+            const shine=gradient(l,top,r,.65,[[0,'#ffffff10'],[.36,'#ffffff38'],[.38,'#ffffff18'],[.76,'#ffffff00'],[1,'#ffffff20']]);
+            box(l,top,r-l,1,shine);g.restore();
+            box(mid-.009,top,.019,.974-top,gradient(mid-.009,0,mid+.01,0,[[0,'#858f88'],[.2,'#f7f7f0'],[.65,'#e9eae0'],[1,'#949d97']]));
+            box(mid+.014,.52,.006,.065,'#717c76');box(mid+.016,.522,.003,.06,'#c4cac2');
+            box(a+.008,.975,width-.016,.008,'#b1b7ab');box(a+.008,.986,width-.016,.004,'#7c877f');
+          }else{
+            box(a+.014,y+.018,width-.028,1-y-.022,gradient(a,0,b,0,[[0,'#bdaa91'],[.4,'#e2d3be'],[1,'#cfbea9']]));
+            box(b-.045,.52,.012,.035,'#a59f94');box(b-.068,.527,.038,.009,'#72736c');
+          }
+        }
+      }
+      const pixels=g.getImageData(0,0,size,size);
+      for(let p=0;p<pixels.data.length;p+=4){
+        const grain=Math.round((random()-.5)*(side===4?5:3));
+        for(let c=0;c<3;c++)pixels.data[p+c]+=grain;
+      }
+      return new Uint32Array(pixels.data.buffer);
+    });
+  }
+  const painted=document.createElement('canvas');
+  const paint=painted.getContext('2d');
+  const layer=document.createElementNS(ns,'foreignObject');
+  layer.setAttribute('width',720);layer.setAttribute('height',410);
+  layer.style.pointerEvents='none';painted.style.cssText='display:block;width:720px;height:410px';layer.append(painted);
+  function renderInterior(w,d,h,eye,cs,sn,ct,st,focal){
+    if(cachedRoom!==index){surfaces=bakeSurfaces(w,d,h);cachedRoom=index;}
+    const width=drag?480:Math.min(1200,Math.max(720,Math.round(scene.clientWidth*devicePixelRatio)));
+    const height=Math.round(width*410/720);
+    if(painted.width!==width||painted.height!==height){painted.width=width;painted.height=height;}
+    const frame=paint.createImageData(width,height),out=new Uint32Array(frame.data.buffer);
+    for(let y=0,n=0;y<height;y++){
+      const up=(205-(y+.5)*410/height)/focal,forward=ct-st*up,dz=st+ct*up;
+      const tz=dz===0?Infinity:((dz>0?h:0)-eye[2])/dz;
+      for(let x=0;x<width;x++,n++){
+        const right=((x+.5)*720/width-360)/focal;
+        const dx=cs*right+sn*forward,dy=-sn*right+cs*forward;
+        const tx=dx===0?Infinity:((dx>0?w/2:-w/2)-eye[0])/dx,ty=dy===0?Infinity:((dy>0?d/2:-d/2)-eye[1])/dy;
+        const depth=Math.min(tx||Infinity,ty||Infinity,tz||Infinity);
+        const u=(eye[0]+dx*depth)/w+.5,v=(eye[1]+dy*depth)/d+.5,z=1-(eye[2]+dz*depth)/h;
+        let side,tu,tv=z;
+        if(depth===tz){side=dz>0?5:4;tu=u;tv=v;}
+        else if(depth===ty){side=dy>0?2:0;tu=dy>0?1-u:u;}
+        else{side=dx>0?1:3;tu=dx>0?v:1-v;}
+        out[n]=surfaces[side][clamp(tv*640|0,0,639)*640+clamp(tu*640|0,0,639)];
+      }
+    }
+    paint.putImageData(frame,0,0);
+    scene.insertBefore(layer,scene.querySelector('circle'));
+  }
   function draw(){
     scene.replaceChildren();
     const w=room[3],d=room[4],h=Math.min(w,d)*.82;
@@ -105,6 +219,7 @@
         marking=false;toggle.setAttribute('aria-pressed','false');draw();
       };
     });
+    renderInterior(w,d,h,eye,cs,sn,ct,st,focal);
     info.textContent=marking?'물이 보인 벽면을 누르세요.':pin?room[0]+' · '+names[pin.i]+' · '+(pin.height>.85?'천장 부근':pin.height<.15?'바닥 부근':'벽면')+(seen?'':' · 회전해서 확인'):'화면을 드래그해 방 안을 둘러보세요.';
   }
   scene.onpointerdown=e=>{
@@ -116,7 +231,7 @@
     yaw=drag[2]+(drag[0]-e.clientX)*4/scene.clientWidth;
     tilt=clamp(drag[3]+(e.clientY-drag[1])*2/scene.clientHeight,-.85,.85);draw();
   };
-  scene.onlostpointercapture=()=>{drag=null;};
+  scene.onlostpointercapture=()=>{drag=null;draw();};
   function openRoom(index){
     room=areas[index];yaw=-.28;tilt=-.1;marking=false;toggle.setAttribute('aria-pressed','false');
     panel.querySelector('h2').textContent=room[0]+' 실내 투시도';panel.hidden=false;draw();
