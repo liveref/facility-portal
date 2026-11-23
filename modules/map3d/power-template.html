@@ -1,0 +1,36 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>전기실에서 층별 계량기까지</title><style>*{box-sizing:border-box}body{margin:0;background:#f3f5f4;color:#1b353d;font:16px/1.6 system-ui,"Malgun Gothic",sans-serif}main{max-width:1060px;margin:auto;padding:28px 18px}h1{font-size:clamp(25px,4vw,38px);letter-spacing:-.065em;margin:0 0 15px}h2{font-size:22px;margin:0}header,section,details{margin-bottom:15px}label{font-weight:650}select,button{font:inherit;color:inherit;border:1px solid #c2cacb;background:white;border-radius:8px;min-height:44px;padding:6px 12px}select{margin:4px 14px 4px 5px}button{cursor:pointer}section,details{background:white;border:1px solid #cdd5d3;border-radius:14px;padding:18px}figure{margin:0;background:#102e39;border-radius:10px;color:white;overflow:auto}svg{display:block;min-width:530px;width:100%;height:auto}svg text{font:600 12px system-ui;fill:#d7e5e3}svg .object{cursor:pointer}svg .focus{stroke:#ffbf73;stroke-width:3}nav{display:flex;gap:6px;flex-wrap:wrap;margin:15px 0}button[aria-pressed=true]{background:#164b54;color:#fff}small{color:#50666c}p{margin:4px 0}summary{cursor:pointer;font-weight:bold}details img{width:100%;display:block}details a{color:#155d66}#source{display:block;margin-top:7px}@media(max-width:600px){main{padding:18px 10px}section{padding:10px}select{margin-right:4px}nav button{font-size:14px}.controls{display:flex;flex-wrap:wrap}}</style><main><header><h1>전기실에서 층별 계량기까지</h1><div class="controls"><label>동 <select id="building"></select></label><label>계통 <select id="line"></select></label><label>층 <select id="floor"></select></label></div></header><section><figure><svg id="scene" viewBox="0 0 800 335" aria-label="전기실과 선택한 층의 입체 계통 모식도"></svg></figure><nav id="steps" aria-label="설비 선택"></nav><article aria-live="polite"><h2 id="title"></h2><p id="body"></p><small id="source"></small></article></section><details><summary>근거 도면 보기</summary><p>도면을 선택해 펼치고 이미지를 눌러 내려받을 수 있습니다.</p><div id="sheets"></div></details></main><script type="application/json" id="model">MODEL_DATA</script><script>
+const model=JSON.parse(document.getElementById('model').textContent);
+const el=id=>document.getElementById(id);
+function options(id,values,unit=''){el(id).replaceChildren(...values.map(v=>new Option(v+unit,v)));}
+const buildings=Object.keys(model.branches);options('building',buildings,'동');options('floor',Array.from({length:model.floors},(_,i)=>i+1),'층');el('floor').value=5;
+function lines(){options('line',Object.keys(model.branches[el('building').value]),'계통');}
+lines();
+let active=0;
+const stages=['수전','변압기','동 분전반','층별 간선','계량기'];
+const coords=[[98,224],[222,224],[356,224],[491,169],[653,115]];
+const poly=(points,fill)=>'<polygon points="'+points+'" fill="'+fill+'"/>';
+function cabinet(i,label){
+ const [x,y]=coords[i],meter=i===4;
+ let body=poly('-37,-48 -18,-60 39,-60 21,-48','#b8c9cb')+poly('21,-48 39,-60 39,3 21,14','#698693')+poly('-37,-48 21,-48 21,14 -37,14',i===1?'#96b5ad':'#d8e2dc');
+ if(meter){body+='<rect x="-26" y="-38" width="36" height="33" rx="3" fill="#edf1e8"/><rect x="-21" y="-32" width="26" height="12" fill="#32535a"/><path d="M-18 -12h18" stroke="#788a83"/>';}
+ else{body+='<rect x="-25" y="-37" width="23" height="10" rx="1" fill="#25474f"/><circle cx="8" cy="-32" r="2" fill="#507c68"/><path d="M-25 -11h29 m-29 4h29 m-29 4h29" stroke="#7b9394" stroke-width="2"/>';}
+ return '<g class="object" data-step="'+i+'" transform="translate('+x+' '+y+')">'+(active===i?'<ellipse class="focus" cx="0" cy="13" rx="54" ry="14" fill="#345058"/>':'')+body+'<text y="41" text-anchor="middle">'+label+'</text></g>';
+}
+function draw(){
+ const building=el('building').value,line=el('line').value,floor=Number(el('floor').value),branch=model.branches[building][line],tag=branch.panel;
+ const low=1+5*Math.floor((floor-1)/5),range=low+'~'+(low+4)+'층',kind=branch.single.includes(floor)?'1W':'2W',note=branch.notes[floor]||'';
+ const info=[[model.incoming,'한전 인입선에서 전기실 수전설비로 들어오는 구간입니다.',model.sources[0]],[model.transformer,model.transformerNote,model.sources[0]],[tag,building+'동 '+line+'계통의 지하 1층 분전반입니다.',model.sources[0]+' · '+branch.sheet],[range+' 공급 간선',tag+'에서 '+range+'을 담당하는 간선으로 분기합니다. 선택한 층은 '+floor+'층입니다.',branch.sheet+' · '+model.riser],[floor+'층 계량기 · '+kind,'층별 계통도 표기는 '+kind+'입니다. '+(note||'계량기 결선도에는 '+(kind==='1W'?'1세대용':'2세대용')+' WHM으로 표시됩니다.')+' 개별 계량기 번호와 호수는 현장 대조 전입니다.',model.meter+' · '+model.riser]];
+ let art='<defs><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#25434e" stroke-width="1"/></pattern></defs><rect width="800" height="335" fill="url(#grid)"/>';
+ art+=poly('27,241 119,187 433,187 351,245','#36515b')+poly('27,241 351,245 351,253 27,249','#243e48');
+ for(let j=0;j<3;j++){const y=219-j*51;art+='<path d="M460 '+y+'l65 -32h237l-65 32z" fill="#38525c" stroke="#627881"/>';}
+ art+='<path d="M98 233H363L491 169V112H651" fill="none" stroke="#6ce2bf" stroke-width="5" stroke-linejoin="round"/><text x="40" y="40">전기실</text><text x="493" y="40">'+building+'동 · '+floor+'층</text>';
+ art+=[0,1,2,4].map(i=>cabinet(i,[model.incoming,model.trTag,tag,'',kind+' · WHM'][i])).join('');
+ art+='<g class="object" data-step="3"><rect x="462" y="142" width="92" height="28" rx="7" fill="'+(active===3?'#926330':'#24454e')+'"/><text x="508" y="161" text-anchor="middle">'+range+' 간선</text></g><text x="36" y="309">공급 경로 모식도 · 설비 위치와 거리는 축척 외</text>';
+ el('scene').innerHTML=art;if(branch.warning && active>=2)info[active][1]+=branch.warning;
+ el('steps').replaceChildren(...stages.map((v,i)=>{let b=document.createElement('button');b.textContent=v;b.setAttribute('aria-pressed',String(i===active));b.onclick=()=>{active=i;draw();el('steps').children[i].focus()};return b;}));
+ [el('title').textContent,el('body').textContent,el('source').textContent]=info[active];
+}
+el('building').onchange=()=>{lines();draw()};el('line').onchange=draw;el('floor').onchange=()=>{active=4;draw()};
+el('scene').onclick=e=>{const n=e.target.closest('[data-step]');if(n){active=Number(n.dataset.step);draw()}};
+model.images.forEach(([name,url])=>{const d=document.createElement('details'),s=document.createElement('summary'),a=document.createElement('a'),im=new Image();s.textContent=name;im.alt=name;im.src=url;a.href=url;a.download=name+'.png';a.append(im);d.append(s,a);el('sheets').append(d)});draw();
+</script></html>
