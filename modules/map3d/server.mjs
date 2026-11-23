@@ -37,6 +37,7 @@ export function start(directory, users, port=0) {
     } catch(error) { db.exec('ROLLBACK'); throw error; }
   }
   const current=db.prepare('SELECT * FROM drawings WHERE building=? AND floor=? AND approved=1 ORDER BY revision DESC LIMIT 1');
+  const latest=db.prepare('SELECT * FROM drawings WHERE building=? AND floor=? ORDER BY revision DESC LIMIT 1');
   const html=readFileSync(new URL('./viewer.html',import.meta.url),'utf8');
   const js=readFileSync(new URL('./viewer.js',import.meta.url));
   const server=http.createServer(async(req,res)=>{
@@ -54,39 +55,48 @@ export function start(directory, users, port=0) {
         if(url.pathname===entry || url.pathname===entry+'admin'){
           const edit=url.pathname.endsWith('admin');
           if(edit&&!admin)return send(403,{});
-          return send(200,html.replace('<!--EDITOR-->',edit?'<button id="save" disabled>새 개정으로 저장</button>':''),'text/html; charset=utf-8');
+          return send(200,html.replace('<!--EDITOR-->',edit?'<button id="save" disabled>초안 저장</button><button id="approve" disabled>검토한 초안 승인</button>':''),'text/html; charset=utf-8');
         }
         if(url.pathname===entry+'viewer.js')return send(200,js,'text/javascript; charset=utf-8');
         if(url.pathname===api+'spaces')return send(200,catalogue.filter(s=>user.buildings.includes(s.building)));
       }
-      if(url.pathname!==api+'drawing')return send(404,{});
+      const review=url.pathname===api+'review';
+      if(review&&!admin)return send(403,{});
+      if(!review&&url.pathname!==api+'drawing')return send(404,{});
       const building=url.searchParams.get('building'), floor=url.searchParams.get('floor');
       if(!user.buildings.includes(building))return send(403,{});
       if(url.searchParams.has('revision'))return send(404,{});
       if(!catalogue.some(s=>s.building===building&&s.floor===floor))return send(404,{});
       if(req.method==='GET'){
-        const row=current.get(building,floor);
-        return send(200,row?{revision:row.revision,walls:JSON.parse(row.walls),zones:JSON.parse(row.zones)}:null);
+        const row=(review?latest:current).get(building,floor);
+        return send(200,row?{revision:row.revision,approved:Boolean(row.approved),walls:JSON.parse(row.walls),zones:JSON.parse(row.zones)}:null);
       }
-      if(req.method!=='PUT')return send(405,{});
+      if(req.method!=='PUT'&&!(review&&req.method==='POST'))return send(405,{});
       if(!admin||req.headers.origin!=='http://'+req.headers.host)return send(403,{});
       if(req.headers['content-type']!=='application/json')return send(415,{});
       let payload='',size=0;
       for await(const chunk of req){size+=chunk.length;if(size>2048)return send(413,{});payload+=chunk;}
       let edit;
       try{edit=JSON.parse(payload);}catch{return send(400,{});}
+      if(req.method==='POST'){
+        if(!Number.isInteger(edit?.revision))return send(400,{});
+        const updated=db.prepare(`UPDATE drawings SET approved=1 WHERE id=(
+          SELECT id FROM drawings WHERE building=? AND floor=? ORDER BY revision DESC LIMIT 1
+        ) AND revision=? AND approved=0`).run(building,floor,edit.revision);
+        return updated.changes?send(200,{revision:edit.revision}):send(409,{});
+      }
       if(!edit||!Number.isInteger(edit.revision)||!Number.isInteger(edit.index)||
         !Array.isArray(edit.box)||edit.box.length!==4||!edit.box.every(Number.isFinite))return send(400,{});
       const [x,y,w,h]=edit.box;
       if(x<0||y<0||w<.02||h<.02||x+w>1||y+h>1)return send(400,{});
       db.exec('BEGIN IMMEDIATE');
       try{
-        const row=current.get(building,floor);
+        const row=latest.get(building,floor);
         if(!row||row.revision!==edit.revision){db.exec('ROLLBACK');return send(409,{});}
         const areas=JSON.parse(row.zones);
         if(!areas[edit.index]){db.exec('ROLLBACK');return send(400,{});}
         areas[edit.index].box=edit.box;
-        insert.run(building,floor,row.revision+1,1,row.walls,JSON.stringify(areas));
+        insert.run(building,floor,row.revision+1,0,row.walls,JSON.stringify(areas));
         db.exec('COMMIT');
         return send(200,{revision:row.revision+1});
       }catch(error){db.exec('ROLLBACK');throw error;}
