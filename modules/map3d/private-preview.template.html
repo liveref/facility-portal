@@ -1,0 +1,18 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>건축 도면 검토</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#eff3f4;color:#193545;font:16px/1.5 system-ui,sans-serif}header{background:#183c4f;color:white;padding:18px 5vw}h1{font-size:23px;margin:0}main{max-width:1100px;margin:auto;padding:18px}section,details{background:white;padding:16px;border-radius:10px;margin-bottom:14px}button,select,input{font:inherit;color:inherit;background:white;border:1px solid #97aeb2;border-radius:6px;min-height:44px;padding:6px 12px}button{cursor:pointer}button[aria-pressed=true]{background:#174e47;color:white}nav{display:flex;gap:6px;flex-wrap:wrap}#view{overflow:auto;height:clamp(295px,58vh,600px);margin:12px 0;background:#f5f6f6}svg{width:100%;height:100%;display:block}.space{fill:transparent;stroke:transparent;cursor:pointer}.space.active{fill:#109975;fill-opacity:.28;stroke:#007259;stroke-width:2}summary{cursor:pointer;font-weight:650}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;border-bottom:1px solid #dce4e5;padding:6px}#list{overflow:auto;max-height:350px}small{color:#47606c}p{margin:8px 0}input{max-width:100%}</style>
+<header><h1>건축 도면 검토</h1></header><main><section><strong>%%DRAWING_TITLE%%</strong><p>%%SOURCE_LABEL%%</p><nav id="rooms"></nav><div id="view"><svg viewBox="0 0 %%WIDTH%% %%HEIGHT%%" aria-label="원본 평면도 발췌와 침실 선택 영역"><image width="%%WIDTH%%" height="%%HEIGHT%%" href="data:image/png;base64,%%IMAGE%%"/></svg></div><nav><button id="minus">축소</button><button id="plus">확대</button><button id="reset">전체 보기</button></nav><p id="status" role="status">도면이나 구역 이름을 누르면 해당 구역이 강조됩니다.</p><small>도면 판독용 · 현장 대조 및 최신 승인 여부 확인 필요</small></section>
+<details><summary>분야별 PDF 페이지 목록</summary><p><select id="volume" aria-label="분야"></select> <input id="search" aria-label="도면 검색" placeholder="도면명·번호 검색"></p><small>도곽에서 자동으로 읽은 문구입니다. 빈 항목과 개정 이력은 원본 확인이 필요합니다.</small><div id="list"><table><thead><tr><th>PDF 쪽</th><th>도면명</th><th>번호 표기</th></tr></thead><tbody></tbody></table></div></details></main>
+<script>
+const rows=%%ROWS%%, areas=%%AREAS%%;
+const byId=id=>document.getElementById(id), svg=document.querySelector('svg');
+for(const [name,x,y,width,height] of areas){
+ const button=document.createElement('button');button.textContent=name;button.setAttribute('aria-pressed','false');byId('rooms').append(button);
+ const rect=document.createElementNS(svg.namespaceURI,'rect');for(const [k,v] of Object.entries({x,y,width,height,class:'space'}))rect.setAttribute(k,v);svg.append(rect);
+ button.onclick=rect.onclick=()=>{document.querySelectorAll('.space').forEach(e=>e.classList.toggle('active',e===rect));byId('rooms').querySelectorAll('button').forEach(e=>e.setAttribute('aria-pressed',String(e===button)));byId('status').textContent=name+' · 도면상 벽 안쪽 범위';};
+}
+let zoom=1;function scale(n){zoom=Math.min(4,Math.max(1,n));svg.style.width=svg.style.height=zoom*100+'%';}
+byId('plus').onclick=()=>scale(zoom*1.5);byId('minus').onclick=()=>scale(zoom/1.5);byId('reset').onclick=()=>{scale(1);byId('view').scrollTo(0,0);};
+const volume=byId('volume'),search=byId('search');for(const name of new Set(rows.map(r=>r[0])))volume.add(new Option(name,name));
+function populate(){const body=document.querySelector('tbody');body.replaceChildren();for(const [name,page,title,number] of rows){if(name!==volume.value||!(title+' '+number).includes(search.value.trim()))continue;const tr=body.insertRow();for(const value of [page,title,number])tr.insertCell().textContent=value;}}
+volume.onchange=search.oninput=populate;populate();
+</script></html>
