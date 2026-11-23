@@ -130,4 +130,67 @@ model.images.forEach(([name,url])=>{const d=document.createElement('details'),s=
  scene.onpointercancel=()=>{drag=null};
  for(const id of ['floor','line','building'])by(id).addEventListener('change',()=>{mode='route';refresh()});
  refresh();
+})();</script><script>(() => {
+ const site=model.drawingMap;
+ if(!site)return;
+ const panel=document.createElement('section');
+ panel.innerHTML='<h2>도면 위 전력간선</h2><nav class="mapviews" aria-label="도면 선택"></nav><div class="drawing-stage"><div class="drawing-space"></div></div><nav class="maptools" aria-label="도면 조작"></nav><p class="drawing-info" aria-live="polite"></p>';
+ document.querySelector('main>section').before(panel);
+ const style=document.createElement('style');
+ style.textContent='.drawing-stage{position:relative;overflow:hidden;isolation:isolate;height:clamp(345px,55vh,590px);background:radial-gradient(ellipse at 50% 60%,#315361,#132e38 80%);border-radius:10px;touch-action:none}.drawing-space{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}.mapplane{position:absolute;transform-origin:0 0;backface-visibility:visible;outline:1px solid #88999d}.mapplane svg{display:block;min-width:0;width:100%;height:100%;overflow:visible}.mapplane text{font:bold 19px system-ui;paint-order:stroke;stroke:#fff;stroke-width:5px;fill:#173d49}.drawing-info{font-size:14px}.mapviews,.maptools{margin:8px 0}.maptools button{padding:5px 13px}';
+ document.head.append(style);
+ const stage=panel.querySelector('.drawing-stage'),space=panel.querySelector('.drawing-space'),info=panel.querySelector('.drawing-info');
+ let view='b1',yaw=0,tilt=28,zoom=1,panX=0,panY=0,drag=null,panning=false;
+ const choices={};
+ function btn(container,name,fn){const b=document.createElement('button');b.textContent=name;b.onclick=fn;panel.querySelector(container).append(b);return b;}
+ function reset(){yaw=view==='front'?18:0;tilt=view==='front'?5:28;zoom=1;panX=panY=0;transform();}
+ for(const [v,n] of [['b2','지하 2층'],['b1','지하 1층'],['stack','지하층 겹쳐 보기'],['front','동 입면'],['meters','층 계량기함']])choices[v]=btn('.mapviews',n,()=>{view=v;reset();render()});
+ btn('.maptools','−',()=>{zoom=Math.max(.6,zoom/1.4);transform()});
+ btn('.maptools','＋',()=>{zoom=Math.min(5,zoom*1.4);transform()});
+ const pan=btn('.maptools','이동',()=>{panning=!panning;pan.setAttribute('aria-pressed',String(panning))});
+ btn('.maptools','시점 복원',reset);
+ function transform(){
+ const size=Math.min(stage.clientWidth/(view==='front'?760:840),stage.clientHeight/(view==='front'?830:1030));
+ space.style.transform='translate('+panX+'px,'+panY+'px) scale('+size*zoom+') '+(view==='front'?'rotateX('+tilt+'deg) rotateY('+yaw+'deg)':'rotateX('+tilt+'deg) rotateZ('+yaw+'deg)');
+ }
+ function plane(width,height,transform,image,overlay,id){
+ const plate=document.createElement('div');plate.className='mapplane';plate.dataset.sheet=id;plate.style.cssText='width:'+width+'px;height:'+height+'px;transform:'+transform;
+ plate.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+width+' '+height+'"><image width="'+width+'" height="'+height+'" href="'+image+'"/>'+overlay+'</svg>';space.append(plate);
+ }
+ const stroke=(points,colour)=>'<polyline points="'+points+'" fill="none" stroke="'+colour+'" stroke-width="5" stroke-linejoin="round" opacity=".80"/>';
+ function floorPlane(id,z,dong,line){
+ const map=site[id];
+ let overlay=map.routes.map(r=>stroke(r,'#cf7622')).join('');
+ const pins=map.pins.filter(p=>!p.key||p.key===dong+line);
+ pins.forEach(p=>{overlay+='<circle cx="'+p.x+'" cy="'+p.y+'" r="8" fill="#006f79" stroke="white" stroke-width="3"/><text x="'+(p.x+(p.left?-12:12))+'" y="'+(p.y-12)+'" text-anchor="'+(p.left?'end':'start')+'">'+p.name+'</text>';});
+ plane(725,1000,'translate3d(-362.5px,-500px,'+z+'px)',map.image,overlay,id);
+ }
+ function render(){
+ const dong=el('building').value,line=el('line').value,f=Number(el('floor').value);
+ space.replaceChildren();
+ if(view==='meters'){
+ const set=site.floorMaps[dong],key=f<=2?f:(f===3?3:4),map=set[key];
+ if(map){
+  const marks=map.points.map(([x,y,name])=>'<circle cx="'+x+'" cy="'+y+'" r="13" fill="none" stroke="#007781" stroke-width="4"/><text x="'+x+'" y="'+(y-19)+'" text-anchor="middle">'+name+'</text>').join('');
+  const k=740/map.width;
+  plane(map.width,map.height,'scale3d('+k+','+k+',1) translate(-50%,-50%)',map.image,marks,'meterFloor');
+  info.textContent=dong+'동 '+f+'층 · '+map.sheet+' 평면도에서 계량기함 기호의 좌표를 표시했습니다. 같은 표기의 함이 둘인 경우 A·B 및 호수 대응은 현장 대조 전입니다.';
+ }else{info.textContent=dong+'동 3층 · 전력간선 계통도에는 계량기가 표시되지만 3층 전용 평면도에서 함 위치를 확정하지 못했습니다. 동 입면에서 층을 확인할 수 있습니다.';}
+ }else if(view==='front'){
+ const a=site.facades[dong],y=762-(f-.5)*35.7,band='<rect x="0" y="'+(y-15)+'" width="'+a.width+'" height="30" fill="#f2982f" opacity=".46"/><text x="12" y="'+(y+7)+'">'+f+'층</text>';
+ plane(a.depth,762,'translate3d('+(-a.width/2)+'px,-381px,0) rotateY(90deg)',a.side,'','side');
+ plane(a.width,762,'translate3d('+(-a.width/2)+'px,-381px,0)',a.front,band,'front');
+ info.textContent=dong+'동 '+line+'계통 · '+f+'층 · '+a.sheet+' 정면·좌측면. 주황 띠는 층 범위입니다. 계량기와 입상 간선의 수평 위치는 이 입면도에서 확인되지 않습니다.';
+ }else{
+ if(view!=='b1')floorPlane('b2',view==='stack'?-180:0,dong,line);
+ if(view!=='b2')floorPlane('b1',view==='stack'?180:0,dong,line);
+ info.textContent=(view==='b2'?'E-601 지하 2층':view==='b1'?'E-602 지하 1층':'E-601 · E-602 동일 축선 정렬 · 층 간격 과장')+' · 주황선은 원도에서 판독한 간선 통로 일부, 청록점은 설비 표기입니다. 개별 케이블의 통과 여부는 미확인입니다.';
+ }
+ Object.entries(choices).forEach(([k,b])=>b.setAttribute('aria-pressed',String(k===view)));transform();
+ }
+ stage.onpointerdown=e=>{if(!e.isPrimary)return;drag=[e.clientX,e.clientY,yaw,tilt,panX,panY];stage.setPointerCapture(e.pointerId)};
+ stage.onpointermove=e=>{if(!drag||!e.isPrimary)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];if(panning){panX=drag[4]+dx;panY=drag[5]+dy}else{yaw=drag[2]+dx*.35;tilt=Math.max(-65,Math.min(75,drag[3]+dy*.3))}transform()};
+ stage.onlostpointercapture=()=>{drag=null};
+ ['building','line','floor'].forEach(id=>el(id).addEventListener('change',()=>{if(id==='floor'){view='front';reset()}render()}));
+ new ResizeObserver(transform).observe(stage);render();
 })();</script></html>
