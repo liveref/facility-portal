@@ -15,16 +15,16 @@ test('도면 조회·범위·권한·편집 충돌·개정 보존·복원',async
   const origin='http://127.0.0.1:'+server.address().port;
   const entry='/modules/map3d/', api='/api/v1/map3d/';
   const url=api+'drawing?building=가동&floor=1층';
-  function request(path,user='staff',edit){
+  function request(path,user='staff',edit,method='PUT'){
     const headers={};
     if(user)headers.Authorization='Basic '+Buffer.from(user+':fixture').toString('base64');
     if(edit)Object.assign(headers,{origin,'Content-Type':'application/json'});
-    return fetch(origin+path,{headers,method:edit?'PUT':'GET',body:edit&&JSON.stringify(edit)});
+    return fetch(origin+path,{headers,method:edit?method:'GET',body:edit&&JSON.stringify(edit)});
   }
   assert.equal((await request(entry,'')).status,401);
   assert.equal((await request(entry+'admin')).status,403);
-  assert.ok(!(await (await request(entry)).text()).includes('새 개정으로 저장'));
-  assert.ok((await (await request(entry+'admin','admin')).text()).includes('새 개정으로 저장'));
+  assert.ok(!(await (await request(entry)).text()).includes('초안 저장'));
+  assert.ok((await (await request(entry+'admin','admin')).text()).includes('초안 저장'));
   assert.equal((await request(entry+'viewer.js')).status,200);
   assert.ok((await (await request(api+'spaces')).json()).every(s=>s.building==='가동'));
   assert.equal((await request(url.replace('가동','나동'))).status,403);
@@ -36,6 +36,15 @@ test('도면 조회·범위·권한·편집 충돌·개정 보존·복원',async
   assert.equal((await request(url,'admin',{...edit,box:[0,0,2,1]})).status,400);
   const statuses=await Promise.all([request(url,'admin',edit),request(url,'admin',edit)]);
   assert.deepEqual(statuses.map(r=>r.status).sort(),[200,409]);
+  const review=url.replace('/drawing','/review');
+  assert.equal((await request(review)).status,403);
+  assert.equal((await request(review,'staff',{revision:3},'POST')).status,403);
+  assert.equal((await (await request(url)).json()).revision,2);
+  const draft=await (await request(review,'admin')).json();
+  assert.equal(draft.revision,3);assert.equal(draft.approved,false);
+  assert.equal((await request(review,'admin',{revision:2},'POST')).status,409);
+  assert.equal((await request(review,'admin',{revision:3},'POST')).status,200);
+  assert.equal((await request(review,'admin',{revision:3},'POST')).status,409);
   const changed=await (await request(url)).json();
   assert.equal(changed.revision,3);assert.deepEqual(changed.zones[0].box,edit.box);
   assert.deepEqual(changed.walls,original.walls);
