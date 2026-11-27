@@ -158,12 +158,27 @@ model.images.forEach(([name,url])=>{const d=document.createElement('details'),s=
  plate.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+width+' '+height+'"><image width="'+width+'" height="'+height+'" href="'+image+'"/>'+overlay+'</svg>';space.append(plate);
  }
  const stroke=(points,colour)=>'<polyline points="'+points+'" fill="none" stroke="'+colour+'" stroke-width="5" stroke-linejoin="round" opacity=".80"/>';
+ const corridorToggle=btn('.maptools','전체 통로 참고',()=>{
+  corridorToggle.setAttribute('aria-pressed',String(corridorToggle.getAttribute('aria-pressed')!=='true'));
+  render();
+ });
+ corridorToggle.setAttribute('aria-pressed','false');
  function floorPlane(id,z,dong,line){
- const map=site[id];
- let overlay=map.routes.map(r=>stroke(r,'#cf7622')).join('');
- const pins=map.pins.filter(p=>!p.key||p.key===dong+line);
- pins.forEach(p=>{overlay+='<circle cx="'+p.x+'" cy="'+p.y+'" r="8" fill="#006f79" stroke="white" stroke-width="3"/><text x="'+(p.x+(p.left?-12:12))+'" y="'+(p.y-12)+'" text-anchor="'+(p.left?'end':'start')+'">'+p.name+'</text>';});
- plane(725,1000,'translate3d(-362.5px,-500px,'+z+'px)',map.image,overlay,id);
+  const map=site[id],key=dong+line,route=map.branchTrays?.[key];
+  const showReference=corridorToggle.getAttribute('aria-pressed')==='true';
+  const pins=map.pins.filter(pin=>pin.key===key||(!pin.key&&showReference));
+  const markers=pins.map(p=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="8" fill="#006f79" stroke="white" stroke-width="3"/><text x="'+(p.x+(p.left?-12:12))+'" y="'+(p.y-12)+'" text-anchor="'+(p.left?'end':'start')+'">'+p.name+'</text>').join('');
+  const base='translate3d(-362.5px,-500px,';
+  plane(725,1000,base+z+'px)',map.image,markers,id);
+  const lines=showReference?map.routes.map(r=>stroke(r,'#889ba2')).join(''):'';
+  if((!route&&!lines)||!(site.pixelsPerMetre>0))return;
+  const overlay=document.createElement('div');
+  overlay.className='feeder-elevation';
+  overlay.dataset.branch=route?key:'';
+  const lift=2.5*site.pixelsPerMetre;
+  overlay.style.cssText='position:absolute;width:725px;height:1000px;transform-origin:0 0;pointer-events:none;transform:'+base+(z+lift)+'px)';
+  overlay.innerHTML='<svg viewBox="0 0 725 1000" style="width:100%;height:100%;min-width:0;overflow:visible">'+lines+(route?stroke(route,line==='A'?'#bc580d':'#006f99'):'')+'</svg>';
+  space.append(overlay);
  }
  function render(){
  const dong=el('building').value,line=el('line').value,f=Number(el('floor').value);
@@ -184,8 +199,12 @@ model.images.forEach(([name,url])=>{const d=document.createElement('details'),s=
  }else{
  if(view!=='b1')floorPlane('b2',view==='stack'?-180:0,dong,line);
  if(view!=='b2')floorPlane('b1',view==='stack'?180:0,dong,line);
- info.textContent=(view==='b2'?'E-601 지하 2층':view==='b1'?'E-602 지하 1층':'E-601 · E-602 동일 축선 정렬 · 층 간격 과장')+' · 주황선은 원도에서 판독한 간선 통로 일부, 청록점은 설비 표기입니다. 개별 케이블의 통과 여부는 미확인입니다.';
+ const selected=site.b1.branchTrays?.[dong+line];
+ const section=view==='b2'||!selected?'해당 계통으로 식별된 통로 없음':(site.b1.routeNotes?.[dong+line]||'선택 계통 방면 트레이');
+ info.textContent=dong+'동 '+line+'계통 · '+section+' · 표시 높이 약 2.5 m (바닥 기준, 실측 전). 회색 참고선은 계통 미구분 통로입니다.';
+
  }
+ corridorToggle.hidden=view!=='b1'&&view!=='b2'&&view!=='stack';
  Object.entries(choices).forEach(([k,b])=>b.setAttribute('aria-pressed',String(k===view)));transform();
  }
  stage.onpointerdown=e=>{if(!e.isPrimary)return;drag=[e.clientX,e.clientY,yaw,tilt,panX,panY];stage.setPointerCapture(e.pointerId)};
@@ -268,6 +287,12 @@ model.images.forEach(([name,url])=>{const d=document.createElement('details'),s=
  zoom.onclick=()=>{focused=!focused;display();};
  next.onclick=()=>{index=(index+1)%entries(pages[Number(sheet.value)]).length;focused=true;display();};
  tilt.onclick=()=>{tilt.setAttribute('aria-pressed',String(tilt.getAttribute('aria-pressed')!=='true'));display();};
+ function syncFeeder(){
+  const key='LM-'+document.querySelector('#building').value+document.querySelector('#line').value;
+  if([...select.options].some(o=>o.value===key)){select.value=key;if(panel.open)choose();else sheet.replaceChildren();}
+ }
+ for(const id of ['building','line'])document.getElementById(id).addEventListener('change',syncFeeder);
+ syncFeeder();
  panel.addEventListener('toggle',()=>{if(panel.open&&!sheet.options.length)choose();});
 })();
 </script></html>
