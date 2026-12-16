@@ -264,6 +264,7 @@ footer span{padding:0 5px;color:#8999a8}
  .export-link{padding:0 9px}
  footer{padding:14px}
 }
-@media(pointer:coarse){.top-link,.back-link,.text-button,.icon-button,.logout-button,.small-action,.nav-item{min-height:44px}}\n@media(prefers-reduced-motion:reduce){
+@media(pointer:coarse){.top-link,.back-link,.text-button,.icon-button,.logout-button,.small-action,.nav-item{min-height:44px}}
+@media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
