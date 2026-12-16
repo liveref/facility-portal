@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const esc=value=>String(value==null?'':value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const kstTime=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+const kstDate=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short'});\nconst kstTime=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const kstDateTime=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const api=async(path,options={})=>{
   const response=await fetch('./api'+path,{credentials:'same-origin',headers:{'Content-Type':'application/json',...(options.headers||{})},...options});
@@ -18,7 +18,7 @@ const fmtDateTime=value=>value?kstDateTime.format(new Date(value)):'—';
 const addDays=(value,amount)=>{const date=new Date(value+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+amount);return date.toISOString().slice(0,10);};
 function message(id,text,kind=''){const node=$(id);node.textContent=text;node.classList.toggle('success',kind==='success');node.classList.toggle('error',kind==='error');}
 function stateClass(state){if(state==='근무 중')return 'working';if(state==='지각'||state==='지각 후 퇴근')return 'late';if(state==='결근'||state==='퇴근 미기록')return 'absent';if(state==='출근 예정')return 'upcoming';if(state==='기준일 미설정')return 'unset';return 'off';}
-function tick(){const now=new Date();$('liveClock').textContent=kstTime.format(now);if(!$('adminApp').hidden)$('adminToday').textContent=fmtDateTime(now);}
+function tick(){const now=new Date();$('todayDate').textContent=kstDate.format(now);$('liveClock').textContent=kstTime.format(now);if(!$('adminApp').hidden)$('adminToday').textContent=fmtDateTime(now);}
 function showStaff(){ $('staffApp').hidden=false;$('adminLoginView').hidden=true;$('adminApp').hidden=true; }
 function showLogin(){ $('staffApp').hidden=true;$('adminLoginView').hidden=false;$('adminApp').hidden=true;$('adminPassword').focus(); }
 function showAdmin(){ $('staffApp').hidden=true;$('adminLoginView').hidden=true;$('adminApp').hidden=false;openView('overview'); }
