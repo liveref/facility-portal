@@ -40,12 +40,18 @@ function statusFor(employee,date,now){
     const openSchedule=plan(employee,open.work_date);
     const bounds=openSchedule&&shiftBounds(open.work_date,openSchedule);
     if(bounds&&now>=bounds.end)return{status:'퇴근 미기록',onDuty:false,clockIn:open.clock_in,recordId:open.id,schedule,scheduleLabel:scheduleLabel(schedule)};
+    const unknown=employee.shift_type==='alternate'&&!get('anchor_date');
     const late=Boolean(bounds&&Date.parse(open.clock_in)>bounds.start);
-    return{status:late?'지각':'근무 중',onDuty:true,clockIn:open.clock_in,recordId:open.id,schedule,scheduleLabel:open.work_date===date?scheduleLabel(schedule):'전일 시작 근무'};
+    const label=unknown&&open.work_date===date?'기준일 확인 필요':open.work_date===date?scheduleLabel(schedule):'전일 시작 근무';
+    return{status:late?'지각':'근무 중',onDuty:true,clockIn:open.clock_in,recordId:open.id,schedule,scheduleLabel:label};
   }
-  if(schedule&&todayRecord){
+  if(todayRecord){
+    if(!schedule){
+      const unknown=employee.shift_type==='alternate'&&!get('anchor_date');
+      return{status:todayRecord.clock_out?'출근 기록 완료':'근무 중',onDuty:!todayRecord.clock_out,clockIn:todayRecord.clock_in,recordId:todayRecord.id,schedule:null,scheduleLabel:unknown?'기준일 확인 필요':'휴무'};
+    }
     const bounds=shiftBounds(date,schedule),late=Date.parse(todayRecord.clock_in)>bounds.start;
-    return{status:late?'지각 후 퇴근':'퇴근 완료',onDuty:false,clockIn:todayRecord.clock_in,recordId:todayRecord.id,schedule,scheduleLabel:scheduleLabel(schedule)};
+    return{status:late?(todayRecord.clock_out?'지각 후 퇴근':'지각'):(todayRecord.clock_out?'퇴근 완료':'근무 중'),onDuty:!todayRecord.clock_out,clockIn:todayRecord.clock_in,recordId:todayRecord.id,schedule,scheduleLabel:scheduleLabel(schedule)};
   }
   if(employee.shift_type==='alternate'&&!get('anchor_date'))return{status:'기준일 미설정',onDuty:false,clockIn:null,recordId:null,schedule:null,scheduleLabel:'기준일 확인 필요'};
   if(!schedule)return{status:'휴무',onDuty:false,clockIn:null,recordId:null,schedule:null,scheduleLabel:'휴무'};
