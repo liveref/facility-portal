@@ -22,13 +22,13 @@
 
   <main id="staffApp" class="staff-layout">
     <section class="staff-main">
-      <div class="date-line"><span class="live-dot"></span><span>오늘의 근태</span><span class="date-divider"></span><time id="liveClock">--:--:--</time><span class="timezone-label">KST</span></div>
+      <div class="date-line"><span class="live-dot"></span><span>오늘</span><span class="date-divider"></span><time id="todayDate">--</time><span class="date-divider"></span><time id="liveClock">--:--:--</time><span class="timezone-label">KST</span></div>
       <h1>출퇴근 기록</h1>
-      <p class="intro">직원 이름과 개인 PIN을 확인한 뒤 출근 또는 퇴근을 기록하세요.</p>
+      <p class="intro">직원 이름과 PIN으로 인증한 뒤 출퇴근을 기록하세요.</p>
 
       <section class="check-panel" aria-labelledby="checkTitle">
         <div class="panel-heading">
-          <div><span class="step-label">직원용 출퇴근</span><h2 id="checkTitle">본인 확인</h2></div>
+          <div><span class="step-label">직원 본인 인증</span><h2 id="checkTitle">본인 확인</h2></div>
           <span class="nfc-chip"><span class="nfc-dot"></span>NFC 접속</span>
         </div>
         <form id="employeeLoginForm">
