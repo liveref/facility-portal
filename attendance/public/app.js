@@ -24,7 +24,7 @@ function showLogin(){ $('staffApp').hidden=true;$('adminLoginView').hidden=false
 function showAdmin(){ $('staffApp').hidden=true;$('adminLoginView').hidden=true;$('adminApp').hidden=false;openView('overview'); }
 async function loadEmployees(){
   const data=await api('/employees');employees=data.employees.filter(person=>person.active);
-  $('employee').innerHTML=employees.map(person=>'<option value="'+person.id+'">'+esc(person.name)+' · '+esc(person.role)+'</option>').join('');
+  $('employee').innerHTML='<option value="" selected disabled>직원을 선택하세요</option>'+employees.map(person=>'<option value="'+person.id+'">'+esc(person.name)+' · '+esc(person.role)+'</option>').join('');
   if(!employees.length)$('employee').innerHTML='<option value="">등록된 직원이 없습니다.</option>';
 }
 function localInput(value){if(!value)return '';const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(value));const get=name=>parts.find(part=>part.type===name).value;return get('year')+'-'+get('month')+'-'+get('day')+'T'+get('hour')+':'+get('minute');}
