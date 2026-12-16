@@ -20,7 +20,7 @@ a{color:inherit;text-decoration:none}
 .top-link:hover{background:#ffffff14}
 .staff-layout{max-width:1080px;margin:44px auto 38px;padding:0 24px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(270px,.7fr);gap:52px;align-items:start}
 .staff-main{max-width:600px;width:100%}
-.date-line{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12px;font-weight:600}
+.date-line{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;font-weight:600}
 .date-divider{height:13px;width:1px;background:#c9d3dd}
 .date-line time{font-variant-numeric:tabular-nums;color:var(--navy);font-weight:700;letter-spacing:.04em}
 .timezone-label{font-size:9px;color:#8997a4;border:1px solid #d7e0e7;border-radius:3px;padding:2px 4px}
@@ -264,6 +264,6 @@ footer span{padding:0 5px;color:#8999a8}
  .export-link{padding:0 9px}
  footer{padding:14px}
 }
-@media(prefers-reduced-motion:reduce){
+@media(pointer:coarse){.top-link,.back-link,.text-button,.icon-button,.logout-button,.small-action,.nav-item{min-height:44px}}\n@media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
